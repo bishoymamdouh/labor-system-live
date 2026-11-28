@@ -1,4 +1,4 @@
-// Service Worker v9.2 - Ultra-fast equipment approval and lightweight thumbnail caching
+// Service Worker v9.3 - Multi-filter toolbar for equipment approval and equipment entry logs
 self.addEventListener('install', e => {
   self.skipWaiting();
 });

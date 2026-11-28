@@ -1562,9 +1562,9 @@ select {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js?v=9.2').then(reg => {
+            navigator.serviceWorker.register('/sw.js?v=9.3').then(reg => {
                 reg.update();
-                console.log('ServiceWorker v9.2 registered cleanly.');
+                console.log('ServiceWorker v9.3 registered cleanly.');
             });
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -3035,29 +3035,77 @@ select {
                 </div>
 
                 <div class="card" style="padding: 20px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-card);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                         <div>
                             <h3 style="margin: 0; font-size: 1.15rem; color: var(--text-main);"><i class="fas fa-list-check"></i> سجلات تشغيل المعدات المسجلة</h3>
                             <span style="font-size: 0.82rem; color: var(--text-muted);">عرض كافة السجلات المسجلة (الحالية والسابقة) وحالة اعتمادها مع بيان ملاحظات الرفض</span>
                         </div>
-                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <label style="font-size: 0.85rem; font-weight: bold; margin: 0;">الحالة:</label>
-                                <select id="eq-entry-table-status-filter" class="modal-input" style="width: auto; margin: 0; padding: 4px 10px; font-size: 0.85rem;" onchange="app.renderEquipmentEntryTable()">
-                                    <option value="all" selected>كافة الحالات (الكل)</option>
-                                    <option value="pending">قيد الانتظار</option>
-                                    <option value="approved">معتمد</option>
-                                    <option value="rejected">مرفوض</option>
-                                </select>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <label style="font-size: 0.85rem; font-weight: bold; margin: 0;">الفترة:</label>
-                                <select id="eq-entry-table-date-filter" class="modal-input" style="width: auto; margin: 0; padding: 4px 10px; font-size: 0.85rem;" onchange="app.renderEquipmentEntryTable()">
-                                    <option value="all" selected>كل التسجيلات القديمة والحديثة</option>
-                                    <option value="today">سجلات اليوم وأمس فقط</option>
-                                </select>
-                            </div>
+                        <div id="eq-entry-filtered-summary" style="display: none; align-items: center; gap: 8px; background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.25); padding: 5px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 700; color: #4338ca;"></div>
+                    </div>
+                    <!-- Enhanced Filter Toolbar for Equipment Entry Table -->
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface-color); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 16px;">
+                        <!-- 1. Status Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-filter"></i> الحالة:</label>
+                            <select id="eq-entry-table-status-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px; font-weight: 600;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all" selected>الكل</option>
+                                <option value="pending">قيد الانتظار</option>
+                                <option value="approved">معتمد</option>
+                                <option value="rejected">مرفوض</option>
+                            </select>
                         </div>
+
+                        <!-- 2. Equipment Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-truck-monster"></i> المعدة:</label>
+                            <select id="eq-entry-table-equipment-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all">جميع المعدات</option>
+                            </select>
+                        </div>
+
+                        <!-- 3. Contractor Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-briefcase"></i> المقاول:</label>
+                            <select id="eq-entry-table-contractor-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all">جميع المقاولين</option>
+                            </select>
+                        </div>
+
+                        <!-- 4. Engineer Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-hard-hat"></i> المهندس:</label>
+                            <select id="eq-entry-table-engineer-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all">جميع المهندسين</option>
+                            </select>
+                        </div>
+
+                        <!-- 5. Supervisor Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-user-tie"></i> المشرف:</label>
+                            <select id="eq-entry-table-supervisor-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all">جميع المشرفين</option>
+                            </select>
+                        </div>
+
+                        <!-- 6. Period Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-history"></i> الفترة:</label>
+                            <select id="eq-entry-table-date-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                                <option value="all" selected>كل التسجيلات</option>
+                                <option value="today">اليوم وأمس فقط</option>
+                            </select>
+                        </div>
+
+                        <!-- 7. Exact Date Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="far fa-calendar-alt"></i> التاريخ:</label>
+                            <input type="date" id="eq-entry-table-exact-date-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.renderEquipmentEntryTable()">
+                        </div>
+
+                        <!-- 8. Reset Filter Button -->
+                        <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom: 0; padding: 6px 12px; margin-right: auto;" onclick="app.resetEquipmentEntryFilters()" title="إعادة تعيين الفلاتر">
+                            <i class="fas fa-undo"></i> إعادة ضبط
+                        </button>
                     </div>
                     <div class="table-responsive">
                         <table class="data-table" id="today-equipment-table" style="font-size: 0.9rem;">
@@ -3172,21 +3220,71 @@ select {
 
                 <!-- Engineer Equipment Tab Pane -->
                 <div id="engineer-equipment-tab-pane" class="hidden" style="margin-top: 15px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; background: var(--bg-card); padding: 12px 18px; border-radius: 10px; border: 1px solid var(--border-color);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; background: var(--bg-card); padding: 12px 18px; border-radius: 10px; border: 1px solid var(--border-color);">
                         <div>
                             <h3 style="margin: 0; font-size: 1.15rem; color: var(--text-main);"><i class="fas fa-truck-monster text-primary"></i> طلبات تشغيل وساعات المعدات الموجهة للاعتماد</h3>
                             <span style="font-size: 0.85rem; color: var(--text-muted);">مراجعة واعتماد أو رفض ساعات تشغيل المعدات اليومية</span>
                         </div>
-                        <div style="display: flex; gap: 8px; align-items: center;">
-                            <label style="font-size: 0.85rem; font-weight: bold; color: var(--text-color); margin: 0;">الحالة:</label>
-                            <select id="eng-eq-status-filter" class="modal-input" style="width: auto; margin: 0; padding: 4px 10px;" onchange="app.renderEngineerEquipmentList()">
-                                <option value="pending" selected>قيد الانتظار</option>
+                        <div id="eng-eq-filtered-summary" style="display: none; align-items: center; gap: 8px; background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.25); padding: 5px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 700; color: #4338ca;"></div>
+                    </div>
+
+                    <!-- Enhanced Filter Toolbar (Matching Labor Tab + Equipment & Contractor) -->
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface-color); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                        <!-- 1. Status Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-filter"></i> الحالة:</label>
+                            <select id="eng-eq-status-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px; font-weight: 600;" onchange="app.applyEngineerEquipmentFilters()">
                                 <option value="all">الكل</option>
+                                <option value="pending" selected>قيد الانتظار</option>
                                 <option value="approved">معتمد</option>
                                 <option value="rejected">مرفوض</option>
                             </select>
                         </div>
+
+                        <!-- 2. Engineer Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-hard-hat"></i> المهندس:</label>
+                            <select id="eng-eq-engineer-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.applyEngineerEquipmentFilters()">
+                                <option value="all">جميع المهندسين</option>
+                            </select>
+                        </div>
+
+                        <!-- 3. Supervisor Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-user-tie"></i> المشرف:</label>
+                            <select id="eng-eq-supervisor-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.applyEngineerEquipmentFilters()">
+                                <option value="all">جميع المشرفين</option>
+                            </select>
+                        </div>
+
+                        <!-- 4. Equipment Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-truck-monster"></i> المعدة:</label>
+                            <select id="eng-eq-equipment-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.applyEngineerEquipmentFilters()">
+                                <option value="all">جميع المعدات</option>
+                            </select>
+                        </div>
+
+                        <!-- 5. Contractor Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="fas fa-briefcase"></i> المقاول:</label>
+                            <select id="eng-eq-contractor-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.applyEngineerEquipmentFilters()">
+                                <option value="all">جميع المقاولين</option>
+                            </select>
+                        </div>
+
+                        <!-- 6. Date Filter -->
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <label style="font-size: 0.84rem; font-weight: 700; color: var(--text-color); margin: 0; white-space: nowrap;"><i class="far fa-calendar-alt"></i> التاريخ:</label>
+                            <input type="date" id="eng-eq-date-filter" class="modal-input" style="width: auto; margin-bottom: 0; padding: 5px 12px;" onchange="app.applyEngineerEquipmentFilters()">
+                        </div>
+
+                        <!-- 7. Reset Filter Button -->
+                        <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom: 0; padding: 6px 12px; margin-right: auto;" onclick="app.resetEngineerEquipmentFilters()" title="إعادة تعيين الفلاتر">
+                            <i class="fas fa-undo"></i> إعادة ضبط
+                        </button>
                     </div>
+
                     <div id="engineer-equipment-records-container" class="records-container">
                         <!-- Populated dynamically -->
                     </div>
@@ -9412,6 +9510,7 @@ document.addEventListener('keydown', (e) => {
         let users = [];
         try {
             users = await db.getAll('users');
+            window.allSystemUsers = users;
             window.engineerUsersCache = users.filter(u => u.role === 'engineer' || u.role === 'admin');
         } catch(e) { console.error('Error fetching users:', e); }
         
@@ -12122,6 +12221,7 @@ document.addEventListener('keydown', (e) => {
             let users = [];
             try {
                 users = await db.getAll('users') || [];
+                if (Array.isArray(users) && users.length > 0) window.allSystemUsers = users;
             } catch(e) {}
             const engineers = users.filter(u => u.role === 'engineer' || u.role === 'admin');
             engineers.sort((a, b) => (a.username || a.name || '').localeCompare(b.username || b.name || '', 'ar'));
@@ -12158,35 +12258,242 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
+    /**
+     * Populates Engineer, Supervisor, Equipment, and Contractor filter dropdowns
+     * consistently for either the Engineer Approval tab ('eng-eq') or Entry Table ('eq-entry-table').
+     */
+    _populateEquipmentFilters(logs, prefix) {
+        const users = Array.isArray(window.allSystemUsers) ? window.allSystemUsers : [];
+        const role = auth.getRole();
+        const currentUserId = auth.currentUser ? String(auth.currentUser.id) : '';
+
+        // Trigger background user fetch once if users cache is empty so dropdowns stay complete
+        if (users.length === 0 && !this._fetchingEqFilterUsers) {
+            this._fetchingEqFilterUsers = true;
+            db.getAll('users').then(fetched => {
+                this._fetchingEqFilterUsers = false;
+                if (Array.isArray(fetched) && fetched.length > 0) {
+                    window.allSystemUsers = fetched;
+                    this._populateEquipmentFilters(this.allEquipmentLogs || [], prefix);
+                }
+            }).catch(() => { this._fetchingEqFilterUsers = false; });
+        }
+
+        // 1. Engineers dropdown
+        const engSelect = document.getElementById(`${prefix}-engineer-filter`);
+        if (engSelect) {
+            const wasLoaded = engSelect.getAttribute('data-loaded') === 'true';
+            const prevVal = engSelect.value;
+            const engMap = new Map();
+
+            users.filter(u => u.role === 'engineer' || u.role === 'admin').forEach(u => {
+                const displayName = u.username === 'admin' ? 'Bishoy Mamdouh (Admin)' : (u.username || u.name);
+                engMap.set(String(u.id), displayName);
+            });
+            (logs || []).forEach(l => {
+                if (l && l.engineerId && !engMap.has(String(l.engineerId))) {
+                    engMap.set(String(l.engineerId), l.engineerName || `مهندس (${l.engineerId})`);
+                }
+            });
+
+            const sortedEngs = Array.from(engMap.entries()).sort((a, b) => (a[1] || '').localeCompare(b[1] || '', 'ar'));
+            let engOpts = '<option value="all">جميع المهندسين</option>';
+            sortedEngs.forEach(([id, name]) => {
+                engOpts += `<option value="${id}">${name}</option>`;
+            });
+            engSelect.innerHTML = engOpts;
+
+            if (wasLoaded && (prevVal === 'all' || engMap.has(String(prevVal)))) {
+                engSelect.value = prevVal;
+            } else if (!wasLoaded && prefix === 'eng-eq') {
+                const defaultEng = (role === 'admin') ? 'all' : (currentUserId || 'all');
+                engSelect.value = (defaultEng === 'all' || engMap.has(String(defaultEng))) ? defaultEng : 'all';
+            } else {
+                engSelect.value = 'all';
+            }
+            engSelect.setAttribute('data-loaded', 'true');
+        }
+
+        // 2. Supervisors / Creators dropdown
+        const supSelect = document.getElementById(`${prefix}-supervisor-filter`);
+        if (supSelect) {
+            const wasLoaded = supSelect.getAttribute('data-loaded') === 'true';
+            const prevVal = supSelect.value;
+            const supMap = new Map();
+
+            users.filter(u => u.role === 'supervisor').forEach(u => {
+                supMap.set(String(u.id), u.username || u.name);
+            });
+            (logs || []).forEach(l => {
+                if (l && l.createdById && !supMap.has(String(l.createdById))) {
+                    supMap.set(String(l.createdById), l.createdByName || `مشرف (${l.createdById})`);
+                }
+            });
+
+            const sortedSups = Array.from(supMap.entries()).sort((a, b) => (a[1] || '').localeCompare(b[1] || '', 'ar'));
+            let supOpts = '<option value="all">جميع المشرفين</option>';
+            sortedSups.forEach(([id, name]) => {
+                supOpts += `<option value="${id}">${name}</option>`;
+            });
+            supSelect.innerHTML = supOpts;
+            supSelect.value = (wasLoaded && (prevVal === 'all' || supMap.has(String(prevVal)))) ? prevVal : 'all';
+            supSelect.setAttribute('data-loaded', 'true');
+        }
+
+        // 3. Equipment dropdown
+        const eqSelect = document.getElementById(`${prefix}-equipment-filter`);
+        if (eqSelect) {
+            const wasLoaded = eqSelect.getAttribute('data-loaded') === 'true';
+            const prevVal = eqSelect.value;
+            const eqMap = new Map();
+
+            (this.equipmentList || []).forEach(eq => {
+                if (eq && eq.name) {
+                    const label = eq.code ? `${eq.name} (${eq.code})` : eq.name;
+                    eqMap.set(eq.name, label);
+                }
+            });
+            (logs || []).forEach(l => {
+                if (l && l.equipmentName && !eqMap.has(l.equipmentName)) {
+                    const label = l.equipmentCode ? `${l.equipmentName} (${l.equipmentCode})` : l.equipmentName;
+                    eqMap.set(l.equipmentName, label);
+                }
+            });
+
+            const sortedEqs = Array.from(eqMap.entries()).sort((a, b) => (a[0] || '').localeCompare(b[0] || '', 'ar'));
+            let eqOpts = '<option value="all">جميع المعدات</option>';
+            sortedEqs.forEach(([name, label]) => {
+                eqOpts += `<option value="${name}">${label}</option>`;
+            });
+            eqSelect.innerHTML = eqOpts;
+            eqSelect.value = (wasLoaded && (prevVal === 'all' || eqMap.has(prevVal))) ? prevVal : 'all';
+            eqSelect.setAttribute('data-loaded', 'true');
+        }
+
+        // 4. Contractor dropdown
+        const conSelect = document.getElementById(`${prefix}-contractor-filter`);
+        if (conSelect) {
+            const wasLoaded = conSelect.getAttribute('data-loaded') === 'true';
+            const prevVal = conSelect.value;
+            const conSet = new Set();
+
+            (this.equipmentList || []).forEach(eq => {
+                if (eq && eq.contractor && String(eq.contractor).trim()) {
+                    conSet.add(String(eq.contractor).trim());
+                }
+            });
+            (logs || []).forEach(l => {
+                if (l && l.contractor && String(l.contractor).trim()) {
+                    conSet.add(String(l.contractor).trim());
+                }
+            });
+
+            const sortedCons = Array.from(conSet).sort((a, b) => a.localeCompare(b, 'ar'));
+            let conOpts = '<option value="all">جميع المقاولين</option>';
+            sortedCons.forEach(c => {
+                conOpts += `<option value="${c}">${c}</option>`;
+            });
+            conSelect.innerHTML = conOpts;
+            conSelect.value = (wasLoaded && (prevVal === 'all' || conSet.has(prevVal))) ? prevVal : 'all';
+            conSelect.setAttribute('data-loaded', 'true');
+        }
+    }
+
+    /**
+     * Shared multi-criteria filter for equipment_logs.
+     */
+    _filterEquipmentLogs(logs, criteria) {
+        const now = new Date();
+        let today = '', yesterday = '';
+        if (criteria.period === 'today' && !criteria.exactDate) {
+            try { today = now.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); }
+            catch(e) { today = now.toISOString().split('T')[0]; }
+            const yesterdayObj = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+            try { yesterday = yesterdayObj.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); }
+            catch(e) { yesterday = yesterdayObj.toISOString().split('T')[0]; }
+        }
+
+        return (logs || []).filter(l => {
+            if (criteria.status && criteria.status !== 'all') {
+                const st = l.status || 'approved';
+                if (st !== criteria.status) return false;
+            }
+            if (criteria.engineerId && criteria.engineerId !== 'all') {
+                const matchesEng = String(l.engineerId) === String(criteria.engineerId) ||
+                    (!l.engineerId && criteria.currentUserId && String(criteria.engineerId) === String(criteria.currentUserId));
+                if (!matchesEng) return false;
+            }
+            if (criteria.supervisorId && criteria.supervisorId !== 'all') {
+                if (String(l.createdById) !== String(criteria.supervisorId)) return false;
+            }
+            if (criteria.equipmentName && criteria.equipmentName !== 'all') {
+                if ((l.equipmentName || '') !== criteria.equipmentName) return false;
+            }
+            if (criteria.contractor && criteria.contractor !== 'all') {
+                if (String(l.contractor || '').trim() !== criteria.contractor) return false;
+            }
+            if (criteria.exactDate) {
+                if (l.date !== criteria.exactDate) return false;
+            } else if (criteria.period === 'today') {
+                if (l.date !== today && l.date !== yesterday) return false;
+            }
+            return true;
+        });
+    }
+
+    _updateEquipmentFilterSummary(elId, filteredLogs) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const count = filteredLogs.length;
+        const totalHours = filteredLogs.reduce((sum, l) => sum + (Number(l.netHours) || 0), 0);
+        el.innerHTML = `<i class="fas fa-list-ol"></i> النتائج: <span>${count}</span> سجل | <i class="far fa-clock"></i> إجمالي الساعات: <span>${totalHours.toFixed(2)}</span> س`;
+        el.style.display = 'inline-flex';
+    }
+
+    resetEquipmentEntryFilters() {
+        const ids = [
+            'eq-entry-table-status-filter',
+            'eq-entry-table-equipment-filter',
+            'eq-entry-table-contractor-filter',
+            'eq-entry-table-engineer-filter',
+            'eq-entry-table-supervisor-filter',
+            'eq-entry-table-date-filter'
+        ];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = 'all';
+        });
+        const exactDateEl = document.getElementById('eq-entry-table-exact-date-filter');
+        if (exactDateEl) exactDateEl.value = '';
+        this.renderEquipmentEntryTable();
+    }
+
     renderEquipmentEntryTable() {
         const tbody = document.getElementById('today-equipment-table-body');
         if (!tbody) return;
 
         let logs = this.allEquipmentLogs || [];
+        this._populateEquipmentFilters(logs, 'eq-entry-table');
+
         const statusFilter = document.getElementById('eq-entry-table-status-filter')?.value || 'all';
+        const equipmentFilter = document.getElementById('eq-entry-table-equipment-filter')?.value || 'all';
+        const contractorFilter = document.getElementById('eq-entry-table-contractor-filter')?.value || 'all';
+        const engineerFilter = document.getElementById('eq-entry-table-engineer-filter')?.value || 'all';
+        const supervisorFilter = document.getElementById('eq-entry-table-supervisor-filter')?.value || 'all';
         const dateFilter = document.getElementById('eq-entry-table-date-filter')?.value || 'all';
+        const exactDateFilter = document.getElementById('eq-entry-table-exact-date-filter')?.value || '';
 
-        const now = new Date();
-        const today = (function() {
-            try { return now.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); }
-            catch(e) { return now.toISOString().split('T')[0]; }
-        })();
-        const yesterdayObj = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        const yesterday = (function() {
-            try { return yesterdayObj.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); }
-            catch(e) { return yesterdayObj.toISOString().split('T')[0]; }
-        })();
-
-        let filtered = logs.filter(l => {
-            if (statusFilter !== 'all') {
-                const st = l.status || 'approved';
-                if (st !== statusFilter) return false;
-            }
-            if (dateFilter === 'today') {
-                if (l.date !== today && l.date !== yesterday) return false;
-            }
-            return true;
+        let filtered = this._filterEquipmentLogs(logs, {
+            status: statusFilter,
+            equipmentName: equipmentFilter,
+            contractor: contractorFilter,
+            engineerId: engineerFilter,
+            supervisorId: supervisorFilter,
+            period: dateFilter,
+            exactDate: exactDateFilter
         });
+
+        this._updateEquipmentFilterSummary('eq-entry-filtered-summary', filtered);
 
         // Sort descending by date and creation time
         filtered.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
@@ -12363,17 +12670,50 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
+    applyEngineerEquipmentFilters() {
+        const container = document.getElementById('engineer-equipment-records-container');
+        if (!container) return;
+        if (this.allEquipmentLogs && this.allEquipmentLogs.length > 0) {
+            const role = auth.getRole();
+            const currentUserId = auth.currentUser ? String(auth.currentUser.id) : '';
+            this._renderFilteredEngineerEquipmentCards(container, this.allEquipmentLogs, role, currentUserId);
+        } else {
+            this.renderEngineerEquipmentList();
+        }
+    }
+
+    resetEngineerEquipmentFilters() {
+        const statusSelect = document.getElementById('eng-eq-status-filter');
+        if (statusSelect) statusSelect.value = 'pending';
+
+        const role = auth.getRole();
+        const engSelect = document.getElementById('eng-eq-engineer-filter');
+        if (engSelect) {
+            engSelect.value = (role === 'admin') ? 'all' : (auth.currentUser ? String(auth.currentUser.id) : 'all');
+        }
+
+        ['eng-eq-supervisor-filter', 'eng-eq-equipment-filter', 'eng-eq-contractor-filter'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = 'all';
+        });
+
+        const dateInput = document.getElementById('eng-eq-date-filter');
+        if (dateInput) dateInput.value = '';
+
+        this.applyEngineerEquipmentFilters();
+    }
+
     async renderEngineerEquipmentList(forceRefresh = false) {
         const container = document.getElementById('engineer-equipment-records-container');
         if (!container) return;
 
         const role = auth.getRole();
         const currentUserId = auth.currentUser ? String(auth.currentUser.id) : '';
-        const filterStatus = document.getElementById('eng-eq-status-filter')?.value || 'pending';
 
         // 1. Instant Render from Memory Cache (0ms lag!)
         if (this.allEquipmentLogs && this.allEquipmentLogs.length > 0 && !forceRefresh) {
-            this._renderFilteredEngineerEquipmentCards(container, this.allEquipmentLogs, role, currentUserId, filterStatus);
+            this._populateEquipmentFilters(this.allEquipmentLogs, 'eng-eq');
+            this._renderFilteredEngineerEquipmentCards(container, this.allEquipmentLogs, role, currentUserId);
         } else if (container.children.length === 0) {
             container.innerHTML = `
                 <div class="card text-center p-20" style="padding: 35px; color: var(--text-muted); background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border-color);">
@@ -12388,7 +12728,8 @@ document.addEventListener('keydown', (e) => {
             let logs = await db.getAll('equipment_logs') || [];
             if (!Array.isArray(logs)) logs = [];
             this.allEquipmentLogs = logs;
-            this._renderFilteredEngineerEquipmentCards(container, logs, role, currentUserId, filterStatus);
+            this._populateEquipmentFilters(logs, 'eng-eq');
+            this._renderFilteredEngineerEquipmentCards(container, logs, role, currentUserId);
             this.updateEquipmentTabBadge();
         } catch (err) {
             console.error("Error rendering engineer equipment list:", err);
@@ -12398,23 +12739,30 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
-    _renderFilteredEngineerEquipmentCards(container, logs, role, currentUserId, filterStatus) {
-        // Filter for engineer
-        let filtered = logs.filter(l => {
-            if (filterStatus !== 'all') {
-                const st = l.status || 'approved';
-                if (st !== filterStatus) return false;
-            }
-            if (role !== 'admin') {
-                if (l.engineerId && String(l.engineerId) !== currentUserId) return false;
-            }
-            return true;
+    _renderFilteredEngineerEquipmentCards(container, logs, role, currentUserId, filterStatusOverride = null) {
+        const filterStatus = document.getElementById('eng-eq-status-filter')?.value || filterStatusOverride || 'pending';
+        const filterEngineer = document.getElementById('eng-eq-engineer-filter')?.value || ((role === 'admin') ? 'all' : (currentUserId || 'all'));
+        const filterSupervisor = document.getElementById('eng-eq-supervisor-filter')?.value || 'all';
+        const filterEquipment = document.getElementById('eng-eq-equipment-filter')?.value || 'all';
+        const filterContractor = document.getElementById('eng-eq-contractor-filter')?.value || 'all';
+        const filterDate = document.getElementById('eng-eq-date-filter')?.value || '';
+
+        let filtered = this._filterEquipmentLogs(logs, {
+            status: filterStatus,
+            engineerId: filterEngineer,
+            supervisorId: filterSupervisor,
+            equipmentName: filterEquipment,
+            contractor: filterContractor,
+            exactDate: filterDate,
+            currentUserId: currentUserId
         });
+
+        this._updateEquipmentFilterSummary('eng-eq-filtered-summary', filtered);
 
         filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
         if (filtered.length === 0) {
-            container.innerHTML = `<div class="card text-center p-20" style="color: var(--text-muted); padding: 30px;"><i class="fas fa-check-circle" style="font-size: 2rem; color: #10b981; margin-bottom: 10px; display: block;"></i> لا توجد طلبات تشغيل معدات ${filterStatus === 'pending' ? 'قيد الانتظار حالياً' : 'تطابق هذا الفلتر'}</div>`;
+            container.innerHTML = `<div class="card text-center p-20" style="color: var(--text-muted); padding: 30px;"><i class="fas fa-check-circle" style="font-size: 2rem; color: #10b981; margin-bottom: 10px; display: block;"></i> لا توجد طلبات تشغيل معدات ${filterStatus === 'pending' ? 'قيد الانتظار حالياً تطابق الفلاتر المحددة' : 'تطابق الفلاتر المحددة'}</div>`;
             return;
         }
 
