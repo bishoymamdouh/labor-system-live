@@ -1,4 +1,4 @@
-// Service Worker v9.6 - Per-role and per-user daily worker registration limits managed by admin
+// Service Worker v9.7 - Shared Supervisor-to-Engineer zone daily worker quota linking
 self.addEventListener('install', e => {
   self.skipWaiting();
 });

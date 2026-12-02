@@ -1534,78 +1534,191 @@ export async function onRequest(context: any): Promise<Response> {
         }
 
 /**
- * Validates whether adding/resubmitting a record stays within the user's daily worker quota.
+ * Resolves a user's effective daily worker limit.
  * Priority: user.dailyWorkerLimit (0 = explicit unlimited, >0 = custom limit) -> roleLimits[user.role] (>0).
  */
-async function validateDailyWorkerLimit(
-    store: D1Store,
-    supervisorId: any,
-    date: string,
-    incomingWorkersCount: number,
-    excludeRecordId?: string
-): Promise<string | null> {
-    if (!supervisorId || !date || incomingWorkersCount <= 0) return null;
-    const user = await store.get("users", String(supervisorId));
+function resolveUserDailyWorkerLimit(user: any, limitsDoc: any): number | null {
     if (!user) return null;
+    if (user.role === "admin" || user.username === "admin") return null;
 
-    let effectiveLimit: number | null = null;
     const rawUserLimit = user.dailyWorkerLimit;
     if (rawUserLimit !== undefined && rawUserLimit !== null && rawUserLimit !== "") {
         const parsed = Number(rawUserLimit);
         if (!isNaN(parsed)) {
             if (parsed === 0) return null; // Explicit unlimited override
-            if (parsed > 0) effectiveLimit = Math.floor(parsed);
-        }
-    } else if (user.role && user.role !== "admin") {
-        const limitsDoc = await store.get("system_settings", "daily_worker_limits");
-        const roleLimitRaw = limitsDoc?.roleLimits?.[user.role];
-        if (roleLimitRaw !== undefined && roleLimitRaw !== null && Number(roleLimitRaw) > 0) {
-            effectiveLimit = Math.floor(Number(roleLimitRaw));
+            if (parsed > 0) return Math.floor(parsed);
         }
     }
 
-    if (!effectiveLimit || effectiveLimit <= 0) return null;
+    if (user.role) {
+        const roleLimitRaw = limitsDoc?.roleLimits?.[user.role];
+        if (roleLimitRaw !== undefined && roleLimitRaw !== null && Number(roleLimitRaw) > 0) {
+            return Math.floor(Number(roleLimitRaw));
+        }
+    }
+    return null;
+}
+
+/**
+ * Counts active (non-deleted) workers across a given list of records.
+ */
+async function countActiveWorkersInRecords(
+    store: D1Store,
+    matchingRecords: any[],
+    allWorkersCache?: any[]
+): Promise<{ count: number; allWorkers: any[] }> {
+    if (matchingRecords.length === 0) {
+        return { count: 0, allWorkers: allWorkersCache || [] };
+    }
+    const allWorkers = allWorkersCache || await store.list("workers");
+    const matchingIds = new Set(matchingRecords.map((r: any) => String(r.id)));
+    const workersPerRecord = new Map<string, number>();
+    const hasAnyWorkerEntry = new Set<string>();
+
+    for (const w of allWorkers) {
+        if (w && w.value && matchingIds.has(String(w.value.recordId))) {
+            const rid = String(w.value.recordId);
+            hasAnyWorkerEntry.add(rid);
+            if (!w.value.isDeleted) {
+                workersPerRecord.set(rid, (workersPerRecord.get(rid) || 0) + 1);
+            }
+        }
+    }
+
+    let total = 0;
+    for (const r of matchingRecords) {
+        const rid = String(r.id);
+        total += hasAnyWorkerEntry.has(rid)
+            ? (workersPerRecord.get(rid) || 0)
+            : Number(r.value.totalWorkers || 0);
+    }
+    return { count: total, allWorkers };
+}
+
+/**
+ * Validates both the submitter's individual quota and (when enabled) the shared Engineer/Zone quota.
+ */
+async function validateDailyWorkerLimit(
+    store: D1Store,
+    supervisorId: any,
+    engineerId: any,
+    date: string,
+    incomingWorkersCount: number,
+    excludeRecordId?: string
+): Promise<string | null> {
+    if (!supervisorId || !date || incomingWorkersCount <= 0) return null;
+    const submitter = await store.get("users", String(supervisorId));
+    if (!submitter || submitter.role === "admin" || submitter.username === "admin") return null;
+
+    const limitsDoc = await store.get("system_settings", "daily_worker_limits");
+    const linkEnabled = limitsDoc?.linkSupervisorToEngineerQuota !== false;
+    const submitterLimit = resolveUserDailyWorkerLimit(submitter, limitsDoc);
+
+    const effectiveEngineerId = (submitter.role === "engineer") ? supervisorId : engineerId;
+    const engineerUser = effectiveEngineerId
+        ? (String(effectiveEngineerId) === String(supervisorId) ? submitter : await store.get("users", String(effectiveEngineerId)))
+        : null;
+    const engineerLimit = (linkEnabled && engineerUser) ? resolveUserDailyWorkerLimit(engineerUser, limitsDoc) : null;
+
+    if (!submitterLimit && !engineerLimit) return null;
 
     const allRecords = await store.list("records");
-    const matchingRecords = allRecords.filter((r: any) =>
+    const todaysActiveRecords = allRecords.filter((r: any) =>
         r && r.value &&
-        String(r.value.supervisorId) === String(supervisorId) &&
         r.value.date === date &&
         r.value.status !== "rejected" &&
         (!excludeRecordId || String(r.id) !== String(excludeRecordId))
     );
 
-    if (matchingRecords.length === 0) {
-        if (incomingWorkersCount > effectiveLimit) {
-            return `⚠️ عذراً، الحد الأقصى المسموح لك بتسجيله في اليوم (${date}) هو (${effectiveLimit}) عامل فقط، بينما تحاول تسجيل (${incomingWorkersCount}) عامل.`;
-        }
-        return null;
-    }
+    let allWorkersCache: any[] | undefined = undefined;
 
-    const matchingIds = new Set(matchingRecords.map((r: any) => String(r.id)));
-    const allWorkers = await store.list("workers");
-    const workersPerRecord = new Map<string, number>();
-    for (const w of allWorkers) {
-        if (w && w.value && !w.value.isDeleted && matchingIds.has(String(w.value.recordId))) {
-            const rid = String(w.value.recordId);
-            workersPerRecord.set(rid, (workersPerRecord.get(rid) || 0) + 1);
+    // 1. Submitter's own personal/role limit (records created by submitter)
+    if (submitterLimit && submitterLimit > 0) {
+        const myRecords = todaysActiveRecords.filter((r: any) => String(r.value.supervisorId) === String(supervisorId));
+        const res = await countActiveWorkersInRecords(store, myRecords, allWorkersCache);
+        allWorkersCache = res.allWorkers;
+        if (res.count + incomingWorkersCount > submitterLimit) {
+            const remaining = Math.max(0, submitterLimit - res.count);
+            return `⚠️ عذراً، لا يمكن إرسال السركي! الحد الأقصى المسموح لك يوم (${date}) هو (${submitterLimit}) عامل. المسجل لك مسبقاً: ${res.count}، المطلوب: ${incomingWorkersCount}، المتبقي المتاح: ${remaining}.`;
         }
     }
 
-    let alreadyRegistered = 0;
-    for (const r of matchingRecords) {
-        const rid = String(r.id);
-        alreadyRegistered += workersPerRecord.has(rid)
-            ? (workersPerRecord.get(rid) || 0)
-            : Number(r.value.totalWorkers || 0);
+    // 2. Shared Engineer / Zone limit (includes supervisor records assigned to engineerId + engineer's own records)
+    if (linkEnabled && effectiveEngineerId && engineerLimit && engineerLimit > 0) {
+        const zoneRecords = todaysActiveRecords.filter((r: any) =>
+            String(r.value.engineerId) === String(effectiveEngineerId) ||
+            String(r.value.supervisorId) === String(effectiveEngineerId)
+        );
+        const res = await countActiveWorkersInRecords(store, zoneRecords, allWorkersCache);
+        if (res.count + incomingWorkersCount > engineerLimit) {
+            const remaining = Math.max(0, engineerLimit - res.count);
+            const engName = engineerUser?.username === "admin" ? "Bishoy Mamdouh" : (engineerUser?.username || engineerUser?.name || "المهندس");
+            return `⚠️ عذراً، لا يمكن إرسال السركي! تم استهلاك الحد الأقصى المشترك للمهندس (${engName}) ومنطقته يوم (${date}) وهو (${engineerLimit}) عامل.\n• المسجل بالمنطقة (المشرفين والمهندس): ${res.count} عامل\n• المطلوب إضافته: ${incomingWorkersCount} عامل\n• المتبقي المتاح للمنطقة: ${remaining} عامل`;
+        }
     }
 
-    if (alreadyRegistered + incomingWorkersCount > effectiveLimit) {
-        const remaining = Math.max(0, effectiveLimit - alreadyRegistered);
-        return `⚠️ عذراً، لا يمكن إرسال السركي! الحد الأقصى المسموح لك يوم (${date}) هو (${effectiveLimit}) عامل. المسجل مسبقاً: ${alreadyRegistered}، المطلوب: ${incomingWorkersCount}، المتبقي المتاح: ${remaining}.`;
-    }
     return null;
 }
+
+        // 9.5 Daily Worker Usage & Quota Summary (instant UI display for Supervisors & Engineers)
+        if (resource === "dailyWorkerUsage" && method === "GET") {
+            const date = url.searchParams.get("date") || "";
+            const userId = url.searchParams.get("userId") || "";
+            const engineerId = url.searchParams.get("engineerId") || "";
+
+            const limitsDoc = await store.get("system_settings", "daily_worker_limits");
+            const linkEnabled = limitsDoc?.linkSupervisorToEngineerQuota !== false;
+
+            const user = userId ? await store.get("users", String(userId)) : null;
+            const userLimit = resolveUserDailyWorkerLimit(user, limitsDoc);
+
+            const effectiveEngId = (user && user.role === "engineer") ? userId : engineerId;
+            const engineerUser = effectiveEngId
+                ? (String(effectiveEngId) === String(userId) ? user : await store.get("users", String(effectiveEngId)))
+                : null;
+            const engineerLimit = (linkEnabled && engineerUser) ? resolveUserDailyWorkerLimit(engineerUser, limitsDoc) : null;
+            const engineerName = engineerUser
+                ? (engineerUser.username === "admin" ? "Bishoy Mamdouh" : (engineerUser.username || engineerUser.name || ""))
+                : "";
+
+            let userUsed = 0;
+            let engineerUsed = 0;
+
+            if (date && (userLimit || engineerLimit)) {
+                const allRecords = await store.list("records");
+                const todaysActive = allRecords.filter((r: any) =>
+                    r && r.value && r.value.date === date && r.value.status !== "rejected"
+                );
+                let allWorkersCache: any[] | undefined = undefined;
+
+                if (userId && userLimit) {
+                    const myRecs = todaysActive.filter((r: any) => String(r.value.supervisorId) === String(userId));
+                    const res = await countActiveWorkersInRecords(store, myRecs, allWorkersCache);
+                    allWorkersCache = res.allWorkers;
+                    userUsed = res.count;
+                }
+                if (linkEnabled && effectiveEngId && engineerLimit) {
+                    const zoneRecs = todaysActive.filter((r: any) =>
+                        String(r.value.engineerId) === String(effectiveEngId) ||
+                        String(r.value.supervisorId) === String(effectiveEngId)
+                    );
+                    const res = await countActiveWorkersInRecords(store, zoneRecs, allWorkersCache);
+                    engineerUsed = res.count;
+                }
+            }
+
+            return jsonResponse({
+                date,
+                linkEnabled,
+                userLimit,
+                userUsed,
+                userRemaining: userLimit ? Math.max(0, userLimit - userUsed) : null,
+                engineerLimit,
+                engineerUsed,
+                engineerRemaining: engineerLimit ? Math.max(0, engineerLimit - engineerUsed) : null,
+                engineerName
+            });
+        }
 
         // 10. CRUD Collections: users, records, workers, worker_directory, push_subscriptions, location_options, equipment, equipment_logs, system_settings
         const validCollections = ["users", "records", "workers", "worker_directory", "push_subscriptions", "location_options", "equipment", "equipment_logs", "system_settings"];
@@ -1681,6 +1794,7 @@ async function validateDailyWorkerLimit(
                     const limitErr = await validateDailyWorkerLimit(
                         store,
                         recordData.supervisorId,
+                        recordData.engineerId,
                         recordData.date,
                         Number(recordData.totalWorkers || 0)
                     );
@@ -1733,6 +1847,7 @@ async function validateDailyWorkerLimit(
                     const limitErr = await validateDailyWorkerLimit(
                         store,
                         current.supervisorId || body.supervisorId,
+                        body.engineerId || current.engineerId,
                         current.date || body.date,
                         Number(body.totalWorkers ?? current.totalWorkers ?? 0),
                         resourceId

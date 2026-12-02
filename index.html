@@ -1562,9 +1562,9 @@ select {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js?v=9.6').then(reg => {
+            navigator.serviceWorker.register('/sw.js?v=9.7').then(reg => {
                 reg.update();
-                console.log('ServiceWorker v9.6 registered cleanly.');
+                console.log('ServiceWorker v9.7 registered cleanly.');
             });
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
@@ -1791,6 +1791,22 @@ select {
                         <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: normal;"><i class="fas fa-chevron-down"></i> تحديد حد يومي عام للمشرفين والمهندسين أو مخصص لكل مستخدم</span>
                     </summary>
                     <div style="margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 15px; cursor: default;" onclick="event.stopPropagation();">
+                        <!-- Link Mode Toggle: Supervisor -> Engineer Shared Zone Quota -->
+                        <div style="background: rgba(99, 102, 241, 0.08); border: 1.5px solid rgba(99, 102, 241, 0.35); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; flex: 1; margin: 0;">
+                                <input type="checkbox" id="link-supervisor-engineer-quota-toggle" checked onchange="app.saveLinkQuotaToggle(this.checked)" style="width: 20px; height: 20px; accent-color: var(--primary-color); margin-top: 2px; cursor: pointer;">
+                                <div>
+                                    <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-main);">
+                                        <i class="fas fa-link text-primary"></i> ربط حصة المشرف بالمهندس (حد مشترك للمنطقة)
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; margin-top: 2px;">
+                                        عند التفعيل: أي عمال يسجلهم المشرف باعتماد مهندس محدد يُحسبون ضمن الحد اليومي المشترك لذلك المهندس، فلا يُسمح للمهندس (أو أي مشرف آخر في نفس المنطقة) بتجاوز الحد المقرر للمهندس في نفس اليوم.
+                                    </div>
+                                </div>
+                            </label>
+                            <span id="link-quota-status-badge" class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #10b981; padding: 4px 10px; font-weight: bold;">مفعّل ✅</span>
+                        </div>
+
                         <!-- Part 1: Role-Wide Daily Worker Limits -->
                         <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
@@ -7088,10 +7104,18 @@ document.addEventListener('keydown', (e) => {
             this.addWorkerRow(true);
         });
 
-        // Refresh daily worker limit indicator when record date changes
+        // Refresh daily worker limit indicator when record date or approving engineer changes
         const recordDateInput = document.getElementById('record-date');
         if (recordDateInput) {
             recordDateInput.addEventListener('change', () => {
+                if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                    this.refreshDailyWorkerLimitBanner(true);
+                }
+            });
+        }
+        const recordEngSelect = document.getElementById('record-engineer');
+        if (recordEngSelect) {
+            recordEngSelect.addEventListener('change', () => {
                 if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
                     this.refreshDailyWorkerLimitBanner(true);
                 }
@@ -7890,7 +7914,22 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
-    // --- Daily Worker Limits Management (Per-Role & Per-User) ---
+    // --- Daily Worker Limits Management (Per-Role, Per-User & Engineer/Zone Link) ---
+    isSupervisorEngineerQuotaLinked() {
+        if (typeof this.linkSupervisorToEngineerQuota === 'boolean') {
+            return this.linkSupervisorToEngineerQuota;
+        }
+        try {
+            const raw = localStorage.getItem('labor_daily_worker_link_quota');
+            if (raw === 'false') {
+                this.linkSupervisorToEngineerQuota = false;
+                return false;
+            }
+        } catch(e) {}
+        this.linkSupervisorToEngineerQuota = true;
+        return true;
+    }
+
     getDailyWorkerRoleLimits() {
         if (this.dailyWorkerRoleLimits && typeof this.dailyWorkerRoleLimits === 'object') {
             return this.dailyWorkerRoleLimits;
@@ -7908,8 +7947,13 @@ document.addEventListener('keydown', (e) => {
         try {
             const doc = await db.getById('system_settings', 'daily_worker_limits');
             const roleLimits = (doc && doc.roleLimits && typeof doc.roleLimits === 'object') ? doc.roleLimits : {};
+            const linkEnabled = (doc && typeof doc.linkSupervisorToEngineerQuota === 'boolean')
+                ? doc.linkSupervisorToEngineerQuota
+                : true;
             this.dailyWorkerRoleLimits = roleLimits;
+            this.linkSupervisorToEngineerQuota = linkEnabled;
             localStorage.setItem('labor_daily_worker_limits', JSON.stringify(roleLimits));
+            localStorage.setItem('labor_daily_worker_link_quota', String(linkEnabled));
             if (typeof this.updateDailyWorkerLimitBannerSync === 'function') {
                 this.updateDailyWorkerLimitBannerSync();
             }
@@ -7959,7 +8003,57 @@ document.addEventListener('keydown', (e) => {
         return `<span style="color: var(--text-muted); font-size: 0.82rem;">غير محدود</span>`;
     }
 
+    updateLinkQuotaBadgeUI() {
+        const enabled = this.isSupervisorEngineerQuotaLinked();
+        const toggleEl = document.getElementById('link-supervisor-engineer-quota-toggle');
+        const badgeEl = document.getElementById('link-quota-status-badge');
+        if (toggleEl) toggleEl.checked = enabled;
+        if (badgeEl) {
+            if (enabled) {
+                badgeEl.style.background = '#ecfdf5';
+                badgeEl.style.color = '#047857';
+                badgeEl.style.borderColor = '#10b981';
+                badgeEl.innerText = 'مفعّل ✅';
+            } else {
+                badgeEl.style.background = '#f1f5f9';
+                badgeEl.style.color = '#475569';
+                badgeEl.style.borderColor = '#cbd5e1';
+                badgeEl.innerText = 'معطّل (منفصل)';
+            }
+        }
+    }
+
+    async saveLinkQuotaToggle(enabled) {
+        this.linkSupervisorToEngineerQuota = !!enabled;
+        localStorage.setItem('labor_daily_worker_link_quota', String(!!enabled));
+        this.updateLinkQuotaBadgeUI();
+        try {
+            const roleLimits = this.getDailyWorkerRoleLimits();
+            await db.setWithId('system_settings', 'daily_worker_limits', {
+                roleLimits,
+                linkSupervisorToEngineerQuota: !!enabled,
+                updatedAt: new Date().toISOString(),
+                updatedBy: auth.currentUser ? (auth.currentUser.username || auth.currentUser.id) : 'admin'
+            });
+            if (window.showAppNotification) {
+                window.showAppNotification(
+                    enabled
+                        ? 'تم تفعيل ربط حصة المشرف بالمهندس (الحد المشترك للمنطقة) 🔗✅'
+                        : 'تم تعطيل الربط المشترك؛ لكل مستخدم حده المستقل الآن.',
+                    'info'
+                );
+            }
+            if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                this.refreshDailyWorkerLimitBanner(true);
+            }
+        } catch(err) {
+            console.error('Error saving link toggle:', err);
+            alert('حدث خطأ أثناء حفظ الإعداد: ' + err.message);
+        }
+    }
+
     renderDailyWorkerLimitsAdmin(usersList = null) {
+        this.updateLinkQuotaBadgeUI();
         const roleGrid = document.getElementById('daily-worker-role-limits-grid');
         const usersTbody = document.getElementById('daily-worker-user-limits-body');
         const roleLimits = this.getDailyWorkerRoleLimits();
@@ -8044,6 +8138,7 @@ document.addEventListener('keydown', (e) => {
         try {
             await db.setWithId('system_settings', 'daily_worker_limits', {
                 roleLimits: newRoleLimits,
+                linkSupervisorToEngineerQuota: this.isSupervisorEngineerQuotaLinked(),
                 updatedAt: new Date().toISOString(),
                 updatedBy: auth.currentUser ? (auth.currentUser.username || auth.currentUser.id) : 'admin'
             });
@@ -9429,32 +9524,43 @@ document.addEventListener('keydown', (e) => {
             countsByDate[r.date] = (countsByDate[r.date] || 0) + activeCount;
         });
         this._userDailyWorkerCountsByDate = countsByDate;
-        this.updateDailyWorkerLimitBannerSync();
+        this.refreshDailyWorkerLimitBanner(true);
         UI.renderSupervisorRecords(records);
         this.highlightRecordFromURL();
     }
 
     async refreshDailyWorkerLimitBanner(forceFetch = false) {
         if (!auth || !auth.currentUser) return;
-        if (forceFetch || !this._userDailyWorkerCountsByDate) {
+        const role = auth.getRole();
+        if (role === 'admin' || auth.currentUser.username === 'admin') {
+            this._dailyWorkerUsageCache = null;
+            this.updateDailyWorkerLimitBannerSync();
+            return;
+        }
+
+        const today = new Date().toISOString().split('T')[0];
+        const date = document.getElementById('record-date')?.value || today;
+        const userId = String(auth.currentUser.id);
+        const engineerId = (role === 'engineer') ? userId : (document.getElementById('record-engineer')?.value || '');
+
+        if (forceFetch || !this._dailyWorkerUsageCache || this._dailyWorkerUsageCache.date !== date || this._dailyWorkerUsageCache.engineerId !== engineerId) {
             try {
                 await this.loadDailyWorkerLimitsFromCloud();
-                const freshUser = await db.getById('users', auth.currentUser.id);
+                const freshUser = await db.getById('users', userId);
                 if (freshUser) {
                     auth.currentUser = { ...auth.currentUser, ...freshUser };
                     localStorage.setItem('labor_app_user', JSON.stringify(auth.currentUser));
                 }
-                const records = await db.getRecordsWithDetails(null, auth.currentUser.id, null, null);
-                const countsByDate = {};
-                (records || []).forEach(r => {
-                    if (!r || !r.date || r.status === 'rejected') return;
-                    const activeCount = Array.isArray(r.workers)
-                        ? r.workers.filter(w => !w.isDeleted).length
-                        : Number(r.totalWorkers || 0);
-                    countsByDate[r.date] = (countsByDate[r.date] || 0) + activeCount;
-                });
-                this._userDailyWorkerCountsByDate = countsByDate;
-            } catch(e) {}
+                const res = await db.request(`/api/dailyWorkerUsage?date=${encodeURIComponent(date)}&userId=${encodeURIComponent(userId)}&engineerId=${encodeURIComponent(engineerId)}`);
+                const usage = await res.json();
+                this._dailyWorkerUsageCache = { ...usage, userId, engineerId };
+                this._userDailyWorkerCountsByDate = {
+                    ...(this._userDailyWorkerCountsByDate || {}),
+                    [date]: Number(usage.userUsed || 0)
+                };
+            } catch(e) {
+                console.warn('Could not fetch dailyWorkerUsage:', e);
+            }
         }
         this.updateDailyWorkerLimitBannerSync();
     }
@@ -9463,16 +9569,15 @@ document.addEventListener('keydown', (e) => {
         const banner = document.getElementById('daily-worker-limit-banner');
         if (!banner || !auth || !auth.currentUser) return;
 
-        const info = this.getUserDailyWorkerLimitInfo(auth.currentUser);
-        if (!info || !info.limit || info.limit <= 0) {
+        const role = auth.getRole();
+        if (role === 'admin' || auth.currentUser.username === 'admin') {
             banner.style.display = 'none';
             return;
         }
 
         const today = new Date().toISOString().split('T')[0];
-        const dateEl = document.getElementById('record-date');
-        const date = (dateEl && dateEl.value) ? dateEl.value : today;
-        const already = (this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0;
+        const date = document.getElementById('record-date')?.value || today;
+        const engineerId = (role === 'engineer') ? String(auth.currentUser.id) : (document.getElementById('record-engineer')?.value || '');
 
         let inFormSelected = 0;
         (this.currentWorkers || []).forEach(id => {
@@ -9482,65 +9587,121 @@ document.addEventListener('keydown', (e) => {
             }
         });
 
-        const remainingTotal = Math.max(0, info.limit - already);
-        const remainingAfterForm = info.limit - already - inFormSelected;
-        const isExceeded = remainingAfterForm < 0;
-        const isFull = remainingTotal === 0 || remainingAfterForm === 0;
+        const cache = (this._dailyWorkerUsageCache && this._dailyWorkerUsageCache.date === date) ? this._dailyWorkerUsageCache : null;
+        const localInfo = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+        const linkEnabled = cache ? !!cache.linkEnabled : this.isSupervisorEngineerQuotaLinked();
+
+        const userLimit = cache ? cache.userLimit : localInfo.limit;
+        const userUsed = cache ? Number(cache.userUsed || 0) : ((this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0);
+
+        const engLimit = (cache && cache.engineerId === engineerId) ? cache.engineerLimit : null;
+        const engUsed = (cache && cache.engineerId === engineerId) ? Number(cache.engineerUsed || 0) : 0;
+        const engName = (cache && cache.engineerName) ? cache.engineerName : '';
+
+        const hasUserQuota = !!(userLimit && userLimit > 0);
+        const hasEngQuota = !!(linkEnabled && engLimit && engLimit > 0);
+
+        if (!hasUserQuota && !hasEngQuota) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const lines = [];
+        let worstRemainingAfterForm = Infinity;
+        let worstRemainingTotal = Infinity;
+
+        const isSelfEngineerZone = (role === 'engineer' && hasEngQuota);
+
+        if (hasUserQuota && !isSelfEngineerZone) {
+            const remTotal = Math.max(0, userLimit - userUsed);
+            const remAfter = userLimit - userUsed - inFormSelected;
+            worstRemainingTotal = Math.min(worstRemainingTotal, remTotal);
+            worstRemainingAfterForm = Math.min(worstRemainingAfterForm, remAfter);
+            const sourceLabel = localInfo.source === 'user_custom' ? 'حدك المخصص' : `الحد العام لـ (${auth.getRoleNameAr(auth.currentUser.role)})`;
+            lines.push(`
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%;">
+                    <span><i class="fas fa-user-clock"></i> ${sourceLabel} يوم (<span dir="ltr">${date}</span>): <strong>${userLimit}</strong> عامل</span>
+                    <span style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <span>المسجل لك: <strong>${userUsed}</strong></span>
+                        <span>المحدد بالجدول: <strong>${inFormSelected}</strong></span>
+                        <span>المتبقي: <strong>${Math.max(0, remAfter)}</strong></span>
+                    </span>
+                </div>
+            `);
+        }
+
+        if (hasEngQuota) {
+            const remTotal = Math.max(0, engLimit - engUsed);
+            const remAfter = engLimit - engUsed - inFormSelected;
+            worstRemainingTotal = Math.min(worstRemainingTotal, remTotal);
+            worstRemainingAfterForm = Math.min(worstRemainingAfterForm, remAfter);
+            const zoneLabel = isSelfEngineerZone
+                ? `الحد اليومي المشترك لمنطقتك (شامل المشرفين) يوم (<span dir="ltr">${date}</span>): <strong>${engLimit}</strong> عامل`
+                : `الحد المشترك للمهندس (${engName || 'المعتمد'}) يوم (<span dir="ltr">${date}</span>): <strong>${engLimit}</strong> عامل`;
+            lines.push(`
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%; ${lines.length > 0 ? 'border-top: 1px dashed rgba(0,0,0,0.15); padding-top: 6px; margin-top: 4px;' : ''}">
+                    <span><i class="fas fa-link"></i> ${zoneLabel}</span>
+                    <span style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <span>المسجل بالمنطقة: <strong>${engUsed}</strong></span>
+                        <span>المحدد بالجدول: <strong>${inFormSelected}</strong></span>
+                        <span>المتبقي للمنطقة: <strong>${Math.max(0, remAfter)}</strong></span>
+                    </span>
+                </div>
+            `);
+        }
+
+        const isExceeded = worstRemainingAfterForm < 0;
+        const isFull = worstRemainingTotal === 0 || worstRemainingAfterForm === 0;
 
         let bg = 'rgba(99, 102, 241, 0.08)';
         let border = '#6366f1';
         let color = '#3730a3';
-        let icon = 'fa-info-circle';
         if (isExceeded) {
             bg = '#fef2f2';
             border = '#ef4444';
             color = '#b91c1c';
-            icon = 'fa-exclamation-triangle';
         } else if (isFull) {
             bg = '#fffbeb';
             border = '#f59e0b';
             color = '#92400e';
-            icon = 'fa-lock';
         }
 
-        const sourceLabel = info.source === 'user_custom' ? 'حد مخصص لحسابك' : `الحد العام لـ (${auth.getRoleNameAr(auth.currentUser.role)})`;
         banner.style.display = 'flex';
-        banner.style.flexWrap = 'wrap';
-        banner.style.alignItems = 'center';
-        banner.style.justifyContent = 'space-between';
-        banner.style.gap = '10px';
+        banner.style.flexDirection = 'column';
+        banner.style.gap = '4px';
         banner.style.background = bg;
         banner.style.border = `1.5px solid ${border}`;
         banner.style.color = color;
-
-        banner.innerHTML = `
-            <div>
-                <i class="fas ${icon}"></i>
-                <span>${sourceLabel} يوم (<span dir="ltr">${date}</span>): <strong>${info.limit}</strong> عامل</span>
-            </div>
-            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                <span>المسجل مسبقاً: <strong>${already}</strong></span>
-                <span>المحدد بالجدول: <strong>${inFormSelected}</strong></span>
-                <span>المتبقي المتاح: <strong>${Math.max(0, remainingAfterForm)}</strong></span>
-            </div>
-        `;
+        banner.innerHTML = lines.join('');
     }
     
     addWorkerRow(isUserAction = false) {
         if (isUserAction && auth && auth.currentUser) {
-            const info = this.getUserDailyWorkerLimitInfo(auth.currentUser);
-            if (info && info.limit && info.limit > 0) {
+            const role = auth.getRole();
+            if (role !== 'admin' && auth.currentUser.username !== 'admin') {
                 const today = new Date().toISOString().split('T')[0];
-                const dateEl = document.getElementById('record-date');
-                const date = (dateEl && dateEl.value) ? dateEl.value : today;
-                const already = (this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0;
-                const remaining = Math.max(0, info.limit - already);
-                if (remaining <= 0) {
-                    alert(`⚠️ عذراً، لقد وصلت للحد الأقصى المسموح به لتسجيل العمالة في تاريخ (${date}) وهو (${info.limit}) عامل.\nتم تسجيل (${already}) عامل بالفعل لهذا اليوم.`);
-                    return;
-                }
-                if (this.currentWorkers.length >= remaining) {
-                    alert(`⚠️ عذراً، الحد الأقصى المسموح لك يوم (${date}) هو (${info.limit}) عامل.\nالمسجل مسبقاً: (${already}) عامل، والمتبقي المتاح إضافته الآن: (${remaining}) عامل فقط.`);
+                const date = document.getElementById('record-date')?.value || today;
+                const engineerId = (role === 'engineer') ? String(auth.currentUser.id) : (document.getElementById('record-engineer')?.value || '');
+                const cache = (this._dailyWorkerUsageCache && this._dailyWorkerUsageCache.date === date) ? this._dailyWorkerUsageCache : null;
+                const localInfo = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+                const linkEnabled = cache ? !!cache.linkEnabled : this.isSupervisorEngineerQuotaLinked();
+
+                const userLimit = cache ? cache.userLimit : localInfo.limit;
+                const userUsed = cache ? Number(cache.userUsed || 0) : ((this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0);
+                const userRem = (userLimit && userLimit > 0) ? Math.max(0, userLimit - userUsed) : Infinity;
+
+                const engLimit = (linkEnabled && cache && cache.engineerId === engineerId) ? cache.engineerLimit : null;
+                const engUsed = (linkEnabled && cache && cache.engineerId === engineerId) ? Number(cache.engineerUsed || 0) : 0;
+                const engRem = (engLimit && engLimit > 0) ? Math.max(0, engLimit - engUsed) : Infinity;
+
+                const effectiveRem = Math.min(userRem, engRem);
+                if (effectiveRem !== Infinity && (effectiveRem <= 0 || this.currentWorkers.length >= effectiveRem)) {
+                    if (engRem <= userRem && engLimit > 0) {
+                        const engName = (cache && cache.engineerName) ? cache.engineerName : 'المهندس';
+                        alert(`⚠️ عذراً، الحد الأقصى المشترك للمهندس (${engName}) ومنطقته يوم (${date}) هو (${engLimit}) عامل.\nالمسجل بالمنطقة (المشرفين والمهندس): (${engUsed}) عامل، والمتبقي المتاح إضافته: (${engRem}) عامل فقط.`);
+                    } else {
+                        alert(`⚠️ عذراً، الحد الأقصى المسموح لك يوم (${date}) هو (${userLimit}) عامل.\nالمسجل لك مسبقاً: (${userUsed}) عامل، والمتبقي المتاح إضافته: (${userRem}) عامل فقط.`);
+                    }
                     return;
                 }
             }
@@ -9825,12 +9986,13 @@ document.addEventListener('keydown', (e) => {
         const todaysRecords = allRecords.filter(r => r.date === date);
         const todaysRecordIds = todaysRecords.map(r => r.id);
         let allWorkers = [];
+        let users = [];
         
         if (todaysRecordIds.length > 0) {
             allWorkers = await db.getAll('workers');
             const todaysWorkers = allWorkers.filter(w => todaysRecordIds.includes(w.recordId) && !w.isDeleted);
             
-            const users = await db.getAll('users');
+            users = await db.getAll('users');
             
             for (let newWorker of workersData) {
                 const duplicate = todaysWorkers.find(tw => tw.name.trim() === newWorker.name.trim());
@@ -9844,29 +10006,58 @@ document.addEventListener('keydown', (e) => {
             }
         }
 
-        // --- Daily Worker Quota Enforcement ---
-        const limitInfo = this.getUserDailyWorkerLimitInfo(auth.currentUser);
-        if (limitInfo && limitInfo.limit && limitInfo.limit > 0) {
-            const myActiveRecords = todaysRecords.filter(r =>
-                String(r.supervisorId) === String(auth.currentUser.id) && r.status !== 'rejected'
-            );
-            let alreadyRegistered = 0;
-            myActiveRecords.forEach(r => {
-                const recWorkers = allWorkers.filter(w => String(w.recordId) === String(r.id) && !w.isDeleted);
-                alreadyRegistered += (recWorkers.length > 0 || allWorkers.some(w => String(w.recordId) === String(r.id)))
-                    ? recWorkers.length
-                    : Number(r.totalWorkers || 0);
-            });
-            this._userDailyWorkerCountsByDate = {
-                ...(this._userDailyWorkerCountsByDate || {}),
-                [date]: alreadyRegistered
+        // --- Daily Worker Quota Enforcement (Personal + Shared Engineer/Zone Quota) ---
+        if (role !== 'admin' && auth.currentUser?.username !== 'admin') {
+            const countActiveIn = (recList) => {
+                let total = 0;
+                recList.forEach(r => {
+                    const hasWorkers = allWorkers.some(w => String(w.recordId) === String(r.id));
+                    const active = allWorkers.filter(w => String(w.recordId) === String(r.id) && !w.isDeleted);
+                    total += hasWorkers ? active.length : Number(r.totalWorkers || 0);
+                });
+                return total;
             };
-            this.updateDailyWorkerLimitBannerSync();
 
-            if (alreadyRegistered + validWorkersCount > limitInfo.limit) {
-                const remaining = Math.max(0, limitInfo.limit - alreadyRegistered);
-                alert(`⚠️ عذراً، لا يمكن إرسال السركي!\n\nالحد الأقصى المسموح لك بتسجيله في اليوم (${date}) هو (${limitInfo.limit}) عامل فقط.\n• المسجل لك بالفعل في هذا التاريخ: ${alreadyRegistered} عامل\n• العدد المطلوب إرساله الآن: ${validWorkersCount} عامل\n• المتبقي المتاح لك: ${remaining} عامل`);
-                return;
+            const todaysActiveRecords = todaysRecords.filter(r => r.status !== 'rejected');
+
+            // 1. Submitter's personal/role limit
+            const limitInfo = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+            if (limitInfo && limitInfo.limit && limitInfo.limit > 0) {
+                const myActiveRecords = todaysActiveRecords.filter(r => String(r.supervisorId) === String(auth.currentUser.id));
+                const alreadyRegistered = countActiveIn(myActiveRecords);
+                this._userDailyWorkerCountsByDate = {
+                    ...(this._userDailyWorkerCountsByDate || {}),
+                    [date]: alreadyRegistered
+                };
+                if (alreadyRegistered + validWorkersCount > limitInfo.limit) {
+                    const remaining = Math.max(0, limitInfo.limit - alreadyRegistered);
+                    this.updateDailyWorkerLimitBannerSync();
+                    alert(`⚠️ عذراً، لا يمكن إرسال السركي!\n\nالحد الأقصى المسموح لك بتسجيله في اليوم (${date}) هو (${limitInfo.limit}) عامل فقط.\n• المسجل لك بالفعل في هذا التاريخ: ${alreadyRegistered} عامل\n• العدد المطلوب إرساله الآن: ${validWorkersCount} عامل\n• المتبقي المتاح لك: ${remaining} عامل`);
+                    return;
+                }
+            }
+
+            // 2. Shared Engineer / Zone limit
+            if (this.isSupervisorEngineerQuotaLinked() && engineerId) {
+                let engineerUser = null;
+                if (String(engineerId) === String(auth.currentUser.id)) {
+                    engineerUser = auth.currentUser;
+                } else {
+                    engineerUser = (users || []).find(u => String(u.id) === String(engineerId)) || await db.getById('users', engineerId).catch(() => null);
+                }
+                const engLimitInfo = this.getUserDailyWorkerLimitInfo(engineerUser);
+                if (engLimitInfo && engLimitInfo.limit && engLimitInfo.limit > 0) {
+                    const zoneRecords = todaysActiveRecords.filter(r =>
+                        String(r.engineerId) === String(engineerId) || String(r.supervisorId) === String(engineerId)
+                    );
+                    const zoneRegistered = countActiveIn(zoneRecords);
+                    if (zoneRegistered + validWorkersCount > engLimitInfo.limit) {
+                        const remaining = Math.max(0, engLimitInfo.limit - zoneRegistered);
+                        const engName = engineerUser?.username === 'admin' ? 'Bishoy Mamdouh' : (engineerUser?.username || engineerUser?.name || 'المهندس');
+                        alert(`⚠️ عذراً، لا يمكن إرسال السركي!\n\nتم الوصول إلى الحد الأقصى المشترك للمهندس (${engName}) ومنطقته يوم (${date}) وهو (${engLimitInfo.limit}) عامل فقط.\n• المسجل بالمنطقة (المشرفين والمهندس): ${zoneRegistered} عامل\n• العدد المطلوب إرساله الآن: ${validWorkersCount} عامل\n• المتبقي المتاح للمنطقة: ${remaining} عامل`);
+                        return;
+                    }
+                }
             }
         }
         // --------------------------------
