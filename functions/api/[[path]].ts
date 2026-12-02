@@ -1533,6 +1533,80 @@ export async function onRequest(context: any): Promise<Response> {
             });
         }
 
+/**
+ * Validates whether adding/resubmitting a record stays within the user's daily worker quota.
+ * Priority: user.dailyWorkerLimit (0 = explicit unlimited, >0 = custom limit) -> roleLimits[user.role] (>0).
+ */
+async function validateDailyWorkerLimit(
+    store: D1Store,
+    supervisorId: any,
+    date: string,
+    incomingWorkersCount: number,
+    excludeRecordId?: string
+): Promise<string | null> {
+    if (!supervisorId || !date || incomingWorkersCount <= 0) return null;
+    const user = await store.get("users", String(supervisorId));
+    if (!user) return null;
+
+    let effectiveLimit: number | null = null;
+    const rawUserLimit = user.dailyWorkerLimit;
+    if (rawUserLimit !== undefined && rawUserLimit !== null && rawUserLimit !== "") {
+        const parsed = Number(rawUserLimit);
+        if (!isNaN(parsed)) {
+            if (parsed === 0) return null; // Explicit unlimited override
+            if (parsed > 0) effectiveLimit = Math.floor(parsed);
+        }
+    } else if (user.role && user.role !== "admin") {
+        const limitsDoc = await store.get("system_settings", "daily_worker_limits");
+        const roleLimitRaw = limitsDoc?.roleLimits?.[user.role];
+        if (roleLimitRaw !== undefined && roleLimitRaw !== null && Number(roleLimitRaw) > 0) {
+            effectiveLimit = Math.floor(Number(roleLimitRaw));
+        }
+    }
+
+    if (!effectiveLimit || effectiveLimit <= 0) return null;
+
+    const allRecords = await store.list("records");
+    const matchingRecords = allRecords.filter((r: any) =>
+        r && r.value &&
+        String(r.value.supervisorId) === String(supervisorId) &&
+        r.value.date === date &&
+        r.value.status !== "rejected" &&
+        (!excludeRecordId || String(r.id) !== String(excludeRecordId))
+    );
+
+    if (matchingRecords.length === 0) {
+        if (incomingWorkersCount > effectiveLimit) {
+            return `⚠️ عذراً، الحد الأقصى المسموح لك بتسجيله في اليوم (${date}) هو (${effectiveLimit}) عامل فقط، بينما تحاول تسجيل (${incomingWorkersCount}) عامل.`;
+        }
+        return null;
+    }
+
+    const matchingIds = new Set(matchingRecords.map((r: any) => String(r.id)));
+    const allWorkers = await store.list("workers");
+    const workersPerRecord = new Map<string, number>();
+    for (const w of allWorkers) {
+        if (w && w.value && !w.value.isDeleted && matchingIds.has(String(w.value.recordId))) {
+            const rid = String(w.value.recordId);
+            workersPerRecord.set(rid, (workersPerRecord.get(rid) || 0) + 1);
+        }
+    }
+
+    let alreadyRegistered = 0;
+    for (const r of matchingRecords) {
+        const rid = String(r.id);
+        alreadyRegistered += workersPerRecord.has(rid)
+            ? (workersPerRecord.get(rid) || 0)
+            : Number(r.value.totalWorkers || 0);
+    }
+
+    if (alreadyRegistered + incomingWorkersCount > effectiveLimit) {
+        const remaining = Math.max(0, effectiveLimit - alreadyRegistered);
+        return `⚠️ عذراً، لا يمكن إرسال السركي! الحد الأقصى المسموح لك يوم (${date}) هو (${effectiveLimit}) عامل. المسجل مسبقاً: ${alreadyRegistered}، المطلوب: ${incomingWorkersCount}، المتبقي المتاح: ${remaining}.`;
+    }
+    return null;
+}
+
         // 10. CRUD Collections: users, records, workers, worker_directory, push_subscriptions, location_options, equipment, equipment_logs, system_settings
         const validCollections = ["users", "records", "workers", "worker_directory", "push_subscriptions", "location_options", "equipment", "equipment_logs", "system_settings"];
         if (validCollections.includes(resource)) {
@@ -1604,6 +1678,15 @@ export async function onRequest(context: any): Promise<Response> {
                 const id = body.id || crypto.randomUUID();
                 const recordData = { ...body, id };
                 if (resource === "records") {
+                    const limitErr = await validateDailyWorkerLimit(
+                        store,
+                        recordData.supervisorId,
+                        recordData.date,
+                        Number(recordData.totalWorkers || 0)
+                    );
+                    if (limitErr) {
+                        return errorResponse(limitErr, 403);
+                    }
                     recordData.createdAt = new Date().toISOString();
                     if (recordData.status === "approved") {
                         recordData.approvedAt = new Date().toISOString();
@@ -1643,6 +1726,20 @@ export async function onRequest(context: any): Promise<Response> {
                 // Defensive: preserve authoritative original creation timestamp
                 if (resource === "records" && current.createdAt) {
                     body.createdAt = current.createdAt;
+                }
+
+                // Enforce daily worker quota when resubmitting a rejected record
+                if (resource === "records" && current.status === "rejected" && (body.status === "pending" || body.status === "approved")) {
+                    const limitErr = await validateDailyWorkerLimit(
+                        store,
+                        current.supervisorId || body.supervisorId,
+                        current.date || body.date,
+                        Number(body.totalWorkers ?? current.totalWorkers ?? 0),
+                        resourceId
+                    );
+                    if (limitErr) {
+                        return errorResponse(limitErr, 403);
+                    }
                 }
 
                 // Server-authoritative approval timestamp:

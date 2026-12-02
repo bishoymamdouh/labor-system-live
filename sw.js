@@ -1,4 +1,4 @@
-// Service Worker v9.5 - Top-level window.print() for equipment extract to guarantee zero browser headers/footers
+// Service Worker v9.6 - Per-role and per-user daily worker registration limits managed by admin
 self.addEventListener('install', e => {
   self.skipWaiting();
 });

@@ -1562,9 +1562,9 @@ select {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js?v=9.5').then(reg => {
+            navigator.serviceWorker.register('/sw.js?v=9.6').then(reg => {
                 reg.update();
-                console.log('ServiceWorker v9.5 registered cleanly.');
+                console.log('ServiceWorker v9.6 registered cleanly.');
             });
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
@@ -1730,6 +1730,7 @@ select {
                                     <th>اسم المستخدم</th>
                                     <th>الباسورد</th>
                                     <th>الصلاحية</th>
+                                    <th>الحد اليومي للعمال</th>
                                     <th>إجراءات</th>
                                 </tr>
                             </thead>
@@ -1779,6 +1780,69 @@ select {
                             <button type="button" class="btn btn-primary" onclick="app.saveRoleDefaultPermissions()" style="font-size: 0.85rem;">
                                 <i class="fas fa-save"></i> حفظ افتراضيات الوظيفة
                             </button>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- Daily Worker Registration Limits Management (Per-Role & Per-User) -->
+                <details class="card mt-20" id="admin-daily-worker-limits-section" style="padding: 12px; cursor: pointer;">
+                    <summary style="font-weight: bold; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                        <span><i class="fas fa-users-cog" style="color: #f59e0b;"></i> الحد الأقصى لتسجيل العمال يومياً (للوظائف والمستخدمين)</span>
+                        <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: normal;"><i class="fas fa-chevron-down"></i> تحديد حد يومي عام للمشرفين والمهندسين أو مخصص لكل مستخدم</span>
+                    </summary>
+                    <div style="margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 15px; cursor: default;" onclick="event.stopPropagation();">
+                        <!-- Part 1: Role-Wide Daily Worker Limits -->
+                        <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                                <div>
+                                    <h4 style="margin: 0; font-size: 1rem; color: var(--text-main);"><i class="fas fa-layer-group text-primary"></i> 1. الحد الأقصى العام حسب الوظيفة (مثل المشرفين والمهندسين)</h4>
+                                    <small style="color: var(--text-muted);">يسري هذا الحد على جميع مستخدمي الوظيفة ما لم يتم تخصيص حد خاص لمستخدم بعينه. (اتركه فارغاً أو 0 لعدم فرض حد)</small>
+                                </div>
+                            </div>
+                            <div id="daily-worker-role-limits-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                                <!-- Populated dynamically via app.renderDailyWorkerLimitsAdmin() -->
+                            </div>
+                            <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" class="btn btn-secondary btn-small" onclick="app.clearAllDailyWorkerRoleLimits()" style="font-size: 0.84rem;">
+                                    <i class="fas fa-unlock"></i> إلغاء جميع الحدود العامة
+                                </button>
+                                <button type="button" class="btn btn-primary btn-small" onclick="app.saveDailyWorkerRoleLimits()" style="font-size: 0.84rem;">
+                                    <i class="fas fa-save"></i> حفظ الحدود العامة للوظائف
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Part 2: Per-User Custom Daily Worker Limits -->
+                        <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                                <div>
+                                    <h4 style="margin: 0; font-size: 1rem; color: var(--text-main);"><i class="fas fa-user-check text-warning"></i> 2. تخصيص حد أقصى لمستخدم محدد</h4>
+                                    <small style="color: var(--text-muted);">
+                                        <strong>فارغ:</strong> يتبع الحد العام لوظيفته تلقائياً &nbsp;|&nbsp;
+                                        <strong>رقم &gt; 0 (مثل 10):</strong> حد مخصص لهذا المستخدم فقط &nbsp;|&nbsp;
+                                        <strong>0:</strong> استثناء (مفتوح / غير محدود دائماً)
+                                    </small>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-small" onclick="app.saveAllUserDailyWorkerLimits()" style="font-size: 0.84rem;">
+                                    <i class="fas fa-save"></i> حفظ حدود المستخدمين المخصصة
+                                </button>
+                            </div>
+                            <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+                                <table class="data-table" style="font-size: 0.88rem;">
+                                    <thead>
+                                        <tr>
+                                            <th>اسم المستخدم</th>
+                                            <th>الوظيفة</th>
+                                            <th>الحد العام للوظيفة</th>
+                                            <th style="width: 170px;">الحد المخصص للمستخدم</th>
+                                            <th>الحد الفعلي المطبق</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="daily-worker-user-limits-body">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </details>
@@ -2686,6 +2750,21 @@ select {
                         </button>
                     </div>
 
+                    <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 12px 14px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                            <label for="user-perm-daily-worker-limit" style="font-weight: 700; font-size: 0.9rem; color: var(--text-main); margin: 0;">
+                                <i class="fas fa-user-clock" style="color: #d97706;"></i> الحد الأقصى لعدد العمال المسجلين يومياً لهذا المستخدم
+                            </label>
+                            <button type="button" class="btn btn-secondary" onclick="document.getElementById('user-perm-daily-worker-limit').value = ''" style="padding: 3px 9px; font-size: 0.76rem;">
+                                <i class="fas fa-undo"></i> اتباع الحد العام للوظيفة
+                            </button>
+                        </div>
+                        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            <input type="number" id="user-perm-daily-worker-limit" class="modal-input" min="0" step="1" placeholder="فارغ = يتبع الحد العام للوظيفة" style="width: 220px; margin: 0; font-weight: bold;">
+                            <span id="user-perm-daily-worker-limit-hint" style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;"></span>
+                        </div>
+                    </div>
+
                     <div id="user-permissions-checkboxes" style="display: flex; flex-direction: column; gap: 10px;">
                         <!-- Populated dynamically via app.openUserPermissionsModal() -->
                     </div>
@@ -2825,6 +2904,7 @@ select {
                         
                         <div class="workers-section">
                             <h3><i class="fas fa-users"></i> العمالة</h3>
+                            <div id="daily-worker-limit-banner" style="display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; font-size: 0.88rem; font-weight: 700;"></div>
                             
                             <div class="table-responsive">
                                 <table class="data-table" id="workers-table">
@@ -4255,11 +4335,22 @@ class Database {
                 if (res.ok) {
                     return res;
                 }
+                if (res.status >= 400 && res.status < 500) {
+                    let errMsg = `HTTP error: ${res.status}`;
+                    try {
+                        const errBody = await res.json();
+                        if (errBody && errBody.error) errMsg = errBody.error;
+                    } catch {}
+                    const clientErr = new Error(errMsg);
+                    clientErr.status = res.status;
+                    clientErr.noRetry = true;
+                    throw clientErr;
+                }
                 if (res.status !== 502 && res.status !== 504) {
                     throw new Error(`HTTP error: ${res.status}`);
                 }
             } catch (err) {
-                if (i === retries - 1) throw err;
+                if (err.noRetry || i === retries - 1) throw err;
             }
             // Wait 500ms before retrying
             await new Promise(r => setTimeout(r, 500));
@@ -4948,12 +5039,16 @@ class UI {
             const tr = document.createElement('tr');
             tr.id = `user-row-${user.id}`;
             const userPic = user.profilePic ? `<img src="${user.profilePic}" style="width:30px; height:30px; border-radius:50%; object-fit:cover; margin-left:10px; vertical-align:middle; border:1px solid var(--primary-color);">` : `<i class="fas fa-user-circle" style="font-size:30px; margin-left:10px; vertical-align:middle; color:var(--text-muted);"></i>`;
+            const limitBadgeHtml = (window.app && typeof window.app.formatDailyWorkerLimitBadge === 'function')
+                ? window.app.formatDailyWorkerLimitBadge(user)
+                : '<span style="color: var(--text-muted); font-size: 0.82rem;">غير محدود</span>';
             tr.innerHTML = `
                 <td class="user-col-name" style="display:flex; align-items:center;">${userPic} <span>${user.username === 'admin' ? 'Bishoy Mamdouh' : user.username}</span></td>
                 <td class="user-col-pass" data-pass="${user.password}">********</td>
                 <td class="user-col-role">
                     <span class="badge badge-approved" data-role="${user.role}">${auth.getRoleNameAr(user.role)}</span>
                 </td>
+                <td class="user-col-limit" style="cursor: pointer;" onclick="app.openUserPermissionsModal('${user.id}')" title="اضغط لتعديل الحد اليومي أو الصلاحيات">${limitBadgeHtml}</td>
                 <td class="user-col-actions">
                     <button class="btn-icon text-warning" onclick="app.openUserPermissionsModal('${user.id}')" title="تعديل صلاحيات المستخدم 🛡️"><i class="fas fa-user-shield"></i></button>
                     <button class="btn-icon text-success" onclick="app.copyInviteLink('${user.id}')" title="نسخ رابط الدعوة المباشر"><i class="fas fa-link"></i></button>
@@ -6653,6 +6748,7 @@ document.addEventListener('keydown', (e) => {
                     }
                     if (typeof this.loadRoleDefaultsFromCloud === 'function') {
                         await this.loadRoleDefaultsFromCloud();
+        await this.loadDailyWorkerLimitsFromCloud();
                     }
                 } catch(e) {}
             }
@@ -6989,8 +7085,18 @@ document.addEventListener('keydown', (e) => {
         
         // Supervisor: Add Worker Row
         document.getElementById('add-worker-btn').addEventListener('click', () => {
-            this.addWorkerRow();
+            this.addWorkerRow(true);
         });
+
+        // Refresh daily worker limit indicator when record date changes
+        const recordDateInput = document.getElementById('record-date');
+        if (recordDateInput) {
+            recordDateInput.addEventListener('change', () => {
+                if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                    this.refreshDailyWorkerLimitBanner(true);
+                }
+            });
+        }
         
         // Supervisor: Submit Record
         document.getElementById('record-form').addEventListener('submit', async (e) => {
@@ -7090,6 +7196,7 @@ document.addEventListener('keydown', (e) => {
         }
         
         await this.loadRoleDefaultsFromCloud();
+        await this.loadDailyWorkerLimitsFromCloud();
 
         if (auth.currentUser && auth.currentUser.id) {
             try {
@@ -7165,6 +7272,9 @@ document.addEventListener('keydown', (e) => {
             this.updateRecordDateAccess();
             UI.applyServerMonitorVisibility();
             this.populateRoleSelectors();
+            if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                this.refreshDailyWorkerLimitBanner(true);
+            }
         } catch (dataErr) {
             console.error("Workspace initial data load error:", dataErr);
         }
@@ -7172,9 +7282,11 @@ document.addEventListener('keydown', (e) => {
 
     // --- Admin Functions ---
     async loadAdminData() {
+        await this.loadDailyWorkerLimitsFromCloud();
         let users = await db.getAll('users');
         users.sort((a, b) => customSort(a, b, true));
         UI.renderUsersTable(users, auth.currentUser.id);
+        this.renderDailyWorkerLimitsAdmin(users);
         
         let dirWorkers = await db.getAll('worker_directory');
         dirWorkers.sort((a, b) => customSort(a, b, false));
@@ -7778,6 +7890,249 @@ document.addEventListener('keydown', (e) => {
         }
     }
 
+    // --- Daily Worker Limits Management (Per-Role & Per-User) ---
+    getDailyWorkerRoleLimits() {
+        if (this.dailyWorkerRoleLimits && typeof this.dailyWorkerRoleLimits === 'object') {
+            return this.dailyWorkerRoleLimits;
+        }
+        try {
+            const cached = JSON.parse(localStorage.getItem('labor_daily_worker_limits') || '{}');
+            this.dailyWorkerRoleLimits = cached;
+            return cached;
+        } catch(e) {
+            return {};
+        }
+    }
+
+    async loadDailyWorkerLimitsFromCloud() {
+        try {
+            const doc = await db.getById('system_settings', 'daily_worker_limits');
+            const roleLimits = (doc && doc.roleLimits && typeof doc.roleLimits === 'object') ? doc.roleLimits : {};
+            this.dailyWorkerRoleLimits = roleLimits;
+            localStorage.setItem('labor_daily_worker_limits', JSON.stringify(roleLimits));
+            if (typeof this.updateDailyWorkerLimitBannerSync === 'function') {
+                this.updateDailyWorkerLimitBannerSync();
+            }
+        } catch(e) {
+            console.warn('Could not load daily worker limits from cloud DB:', e);
+        }
+    }
+
+    getUserDailyWorkerLimitInfo(user) {
+        if (!user) return { limit: null, source: 'none', roleLimit: null };
+        const roleLimits = this.getDailyWorkerRoleLimits();
+        const rawRoleLimit = (user.role && user.role !== 'admin') ? roleLimits[user.role] : null;
+        const roleLimit = (rawRoleLimit !== undefined && rawRoleLimit !== null && rawRoleLimit !== '' && Number(rawRoleLimit) > 0)
+            ? Math.floor(Number(rawRoleLimit))
+            : null;
+
+        const rawUserLimit = user.dailyWorkerLimit;
+        if (rawUserLimit !== undefined && rawUserLimit !== null && rawUserLimit !== '') {
+            const parsed = Number(rawUserLimit);
+            if (!isNaN(parsed)) {
+                if (parsed === 0) {
+                    return { limit: null, source: 'user_unlimited', roleLimit };
+                }
+                if (parsed > 0) {
+                    return { limit: Math.floor(parsed), source: 'user_custom', roleLimit };
+                }
+            }
+        }
+
+        if (roleLimit && roleLimit > 0) {
+            return { limit: roleLimit, source: 'role', roleLimit };
+        }
+        return { limit: null, source: 'none', roleLimit: null };
+    }
+
+    formatDailyWorkerLimitBadge(user) {
+        const info = this.getUserDailyWorkerLimitInfo(user);
+        if (info.source === 'user_custom') {
+            return `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #b45309; border: 1px solid #f59e0b; padding: 3px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: bold;"><i class="fas fa-user-lock"></i> مخصص: ${info.limit} عامل/يوم</span>`;
+        }
+        if (info.source === 'user_unlimited') {
+            return `<span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid #10b981; padding: 3px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: bold;"><i class="fas fa-infinity"></i> مفتوح (استثناء)</span>`;
+        }
+        if (info.source === 'role') {
+            return `<span class="badge" style="background: rgba(99, 102, 241, 0.12); color: #4338ca; border: 1px solid #6366f1; padding: 3px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: bold;"><i class="fas fa-users"></i> عام (${auth.getRoleNameAr(user.role)}): ${info.limit} عامل/يوم</span>`;
+        }
+        return `<span style="color: var(--text-muted); font-size: 0.82rem;">غير محدود</span>`;
+    }
+
+    renderDailyWorkerLimitsAdmin(usersList = null) {
+        const roleGrid = document.getElementById('daily-worker-role-limits-grid');
+        const usersTbody = document.getElementById('daily-worker-user-limits-body');
+        const roleLimits = this.getDailyWorkerRoleLimits();
+        const roles = this.getAllRoles().filter(r => r.id !== 'admin');
+
+        if (roleGrid) {
+            roleGrid.innerHTML = roles.map(r => {
+                const val = (roleLimits[r.id] !== undefined && roleLimits[r.id] !== null && Number(roleLimits[r.id]) > 0)
+                    ? Math.floor(Number(roleLimits[r.id]))
+                    : '';
+                const isHighlight = (r.id === 'supervisor' || r.id === 'engineer');
+                const borderStyle = isHighlight ? 'border: 1.5px solid rgba(99, 102, 241, 0.45);' : 'border: 1px solid var(--border-color);';
+                return `
+                    <div style="background: var(--bg-card); ${borderStyle} border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <label for="role-worker-limit-${r.id}" style="font-weight: 800; font-size: 0.92rem; color: var(--text-main); margin: 0;">
+                                <i class="fas ${r.icon || 'fa-user-tag'} text-primary"></i> ${r.nameAr}
+                            </label>
+                            <span style="font-size: 0.75rem; font-weight: 700; color: ${val ? '#b45309' : 'var(--text-muted)'};">
+                                ${val ? `${val} عامل / يوم` : 'غير محدود'}
+                            </span>
+                        </div>
+                        <input type="number" id="role-worker-limit-${r.id}" class="modal-input" min="0" step="1" value="${val}" placeholder="غير محدود (اتركه فارغاً أو 0)" style="margin: 0; font-weight: bold;">
+                    </div>
+                `;
+            }).join('');
+        }
+
+        const users = usersList || window.allSystemUsers || [];
+        if (usersTbody) {
+            const targetUsers = users.filter(u => u && u.username !== 'admin' && u.role !== 'admin');
+            if (targetUsers.length === 0) {
+                usersTbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 15px;">لا يوجد مستخدمون حالياً</td></tr>';
+            } else {
+                usersTbody.innerHTML = targetUsers.map(u => {
+                    const roleLim = (u.role && roleLimits[u.role] && Number(roleLimits[u.role]) > 0) ? Math.floor(Number(roleLimits[u.role])) : null;
+                    const customVal = (u.dailyWorkerLimit !== undefined && u.dailyWorkerLimit !== null && u.dailyWorkerLimit !== '') ? Number(u.dailyWorkerLimit) : '';
+                    return `
+                        <tr>
+                            <td style="font-weight: 700;">${u.username || u.name}</td>
+                            <td><span class="badge badge-approved">${auth.getRoleNameAr(u.role)}</span></td>
+                            <td style="text-align: center;">${roleLim ? `<strong>${roleLim}</strong> عامل` : '<span style="color: var(--text-muted);">غير محدود</span>'}</td>
+                            <td>
+                                <input type="number" id="per-user-limit-input-${u.id}" data-user-id="${u.id}" class="modal-input per-user-daily-limit-input" min="0" step="1" value="${customVal}" placeholder="يتبع الوظيفة" style="margin: 0; padding: 5px 8px; font-weight: bold; width: 140px;" oninput="app.updateUserLimitPreviewRow('${u.id}')">
+                            </td>
+                            <td id="per-user-limit-preview-${u.id}">${this.formatDailyWorkerLimitBadge(u)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+    }
+
+    updateUserLimitPreviewRow(userId) {
+        const users = window.allSystemUsers || [];
+        const user = users.find(u => String(u.id) === String(userId));
+        const input = document.getElementById(`per-user-limit-input-${userId}`);
+        const previewEl = document.getElementById(`per-user-limit-preview-${userId}`);
+        if (!user || !input || !previewEl) return;
+        const valStr = input.value.trim();
+        const simulatedUser = {
+            ...user,
+            dailyWorkerLimit: valStr === '' ? null : Number(valStr)
+        };
+        previewEl.innerHTML = this.formatDailyWorkerLimitBadge(simulatedUser);
+    }
+
+    async saveDailyWorkerRoleLimits() {
+        const roles = this.getAllRoles().filter(r => r.id !== 'admin');
+        const newRoleLimits = {};
+        roles.forEach(r => {
+            const el = document.getElementById(`role-worker-limit-${r.id}`);
+            if (el) {
+                const val = parseInt(el.value, 10);
+                newRoleLimits[r.id] = (!isNaN(val) && val > 0) ? val : null;
+            }
+        });
+
+        this.dailyWorkerRoleLimits = newRoleLimits;
+        localStorage.setItem('labor_daily_worker_limits', JSON.stringify(newRoleLimits));
+
+        try {
+            await db.setWithId('system_settings', 'daily_worker_limits', {
+                roleLimits: newRoleLimits,
+                updatedAt: new Date().toISOString(),
+                updatedBy: auth.currentUser ? (auth.currentUser.username || auth.currentUser.id) : 'admin'
+            });
+            if (window.showAppNotification) {
+                window.showAppNotification('تم حفظ الحدود اليومية العامة للوظائف بنجاح! ✅', 'success');
+            } else {
+                alert('تم حفظ الحدود اليومية العامة للوظائف بنجاح!');
+            }
+            if (window.allSystemUsers) {
+                UI.renderUsersTable(window.allSystemUsers, auth.currentUser?.id);
+                this.renderDailyWorkerLimitsAdmin(window.allSystemUsers);
+            }
+            if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                this.refreshDailyWorkerLimitBanner(false);
+            }
+        } catch(err) {
+            console.error('Error saving role daily worker limits:', err);
+            alert('حدث خطأ أثناء الحفظ: ' + err.message);
+        }
+    }
+
+    async clearAllDailyWorkerRoleLimits() {
+        if (!confirm('هل تريد إلغاء جميع الحدود العامة للوظائف (تصبح بدون حد أقصى للجميع ما لم يكن هناك حد مخصص لمستخدم بعينه)؟')) {
+            return;
+        }
+        const roles = this.getAllRoles().filter(r => r.id !== 'admin');
+        roles.forEach(r => {
+            const el = document.getElementById(`role-worker-limit-${r.id}`);
+            if (el) el.value = '';
+        });
+        await this.saveDailyWorkerRoleLimits();
+    }
+
+    async saveAllUserDailyWorkerLimits() {
+        const inputs = Array.from(document.querySelectorAll('.per-user-daily-limit-input'));
+        if (inputs.length === 0) return;
+
+        const users = window.allSystemUsers || [];
+        let updatedCount = 0;
+
+        try {
+            for (const input of inputs) {
+                const userId = input.getAttribute('data-user-id');
+                const user = users.find(u => String(u.id) === String(userId));
+                if (!user) continue;
+
+                const rawVal = input.value.trim();
+                const parsedVal = rawVal === '' ? null : Math.max(0, Math.floor(Number(rawVal)));
+                if (rawVal !== '' && isNaN(Number(rawVal))) continue;
+
+                const prevVal = (user.dailyWorkerLimit !== undefined && user.dailyWorkerLimit !== null && user.dailyWorkerLimit !== '')
+                    ? Number(user.dailyWorkerLimit)
+                    : null;
+
+                if (parsedVal !== prevVal) {
+                    const updatedUser = { ...user, dailyWorkerLimit: parsedVal };
+                    await db.update('users', user.id, updatedUser);
+                    const idx = users.findIndex(u => String(u.id) === String(user.id));
+                    if (idx !== -1) users[idx] = updatedUser;
+                    if (auth.currentUser && String(auth.currentUser.id) === String(user.id)) {
+                        auth.currentUser = updatedUser;
+                        localStorage.setItem('labor_app_user', JSON.stringify(updatedUser));
+                    }
+                    updatedCount++;
+                }
+            }
+
+            if (updatedCount === 0) {
+                if (window.showAppNotification) {
+                    window.showAppNotification('لم يتم تغيير أي حدود مخصصة للمستخدمين.', 'info');
+                }
+            } else {
+                if (window.showAppNotification) {
+                    window.showAppNotification(`تم حفظ وتحديث حدود عدد العمال لـ (${updatedCount}) مستخدم بنجاح! ✅`, 'success');
+                } else {
+                    alert(`تم حفظ الحدود المخصصة لـ (${updatedCount}) مستخدم بنجاح!`);
+                }
+                UI.renderUsersTable(users, auth.currentUser?.id);
+                this.renderDailyWorkerLimitsAdmin(users);
+                if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                    this.refreshDailyWorkerLimitBanner(false);
+                }
+            }
+        } catch(err) {
+            console.error('Error saving per-user daily worker limits:', err);
+            alert('حدث خطأ أثناء حفظ حدود المستخدمين: ' + err.message);
+        }
+    }
+
     // --- Per-User Permissions Modal ---
     async openUserPermissionsModal(userId) {
         const user = (window.allSystemUsers || []).find(u => u.id === userId) || await db.getById('users', userId);
@@ -7796,6 +8151,20 @@ document.addEventListener('keydown', (e) => {
         hiddenId.value = user.id;
         const displayName = user.username === 'admin' ? 'Bishoy Mamdouh' : user.username;
         subtitle.innerHTML = `المستخدم: <strong>${displayName}</strong> | الوظيفة: <span class="badge badge-approved">${auth.getRoleNameAr(user.role)}</span>`;
+
+        // Populate per-user daily worker limit input & role hint
+        const limitInput = document.getElementById('user-perm-daily-worker-limit');
+        const limitHint = document.getElementById('user-perm-daily-worker-limit-hint');
+        const limitInfo = this.getUserDailyWorkerLimitInfo(user);
+        if (limitInput) {
+            limitInput.value = (user.dailyWorkerLimit !== undefined && user.dailyWorkerLimit !== null && user.dailyWorkerLimit !== '')
+                ? Number(user.dailyWorkerLimit)
+                : '';
+        }
+        if (limitHint) {
+            const roleText = limitInfo.roleLimit ? `<strong>${limitInfo.roleLimit} عامل/يوم</strong>` : '<strong>غير محدود</strong>';
+            limitHint.innerHTML = `الحد العام لوظيفته (${auth.getRoleNameAr(user.role)}): ${roleText} | اتركه فارغاً ليتبع الوظيفة، أو اكتب رقماً مخصصاً، أو <strong>0</strong> للاستثناء الدائم.`;
+        }
 
         const effectivePerms = this.getUserPermissions(user);
         const allPerms = this.getAllPermissions();
@@ -7835,6 +8204,8 @@ document.addEventListener('keydown', (e) => {
             const cb = document.getElementById(`user-perm-${p.key}`);
             if (cb) cb.checked = !!roleDefaults[p.key];
         });
+        const limitInput = document.getElementById('user-perm-daily-worker-limit');
+        if (limitInput) limitInput.value = '';
         if (window.showAppNotification) {
             window.showAppNotification(`تمت استعادة الافتراضي لوظيفة (${auth.getRoleNameAr(user.role)})`, 'info');
         }
@@ -7855,6 +8226,19 @@ document.addEventListener('keydown', (e) => {
         });
 
         user.permissions = newPermissions;
+
+        // Save per-user daily worker limit (null = inherit role limit, 0 = explicit unlimited, >0 = custom cap)
+        const limitInput = document.getElementById('user-perm-daily-worker-limit');
+        if (limitInput) {
+            const rawLim = limitInput.value.trim();
+            if (rawLim === '') {
+                user.dailyWorkerLimit = null;
+            } else {
+                const parsedLim = Math.floor(Number(rawLim));
+                user.dailyWorkerLimit = (!isNaN(parsedLim) && parsedLim >= 0) ? parsedLim : null;
+            }
+        }
+
         await db.update('users', user.id, user);
 
         // Update in-memory user list
@@ -7870,6 +8254,9 @@ document.addEventListener('keydown', (e) => {
             UI.updateNavigation(user.role, user);
             this.updateRecordDateAccess();
             UI.applyServerMonitorVisibility();
+            if (typeof this.refreshDailyWorkerLimitBanner === 'function') {
+                this.refreshDailyWorkerLimitBanner(false);
+            }
         }
 
         this.closeUserPermissionsModal();
@@ -9033,11 +9420,131 @@ document.addEventListener('keydown', (e) => {
 
     async loadSupervisorData() {
         const records = await db.getRecordsWithDetails(null, auth.currentUser.id, null, null);
+        const countsByDate = {};
+        (records || []).forEach(r => {
+            if (!r || !r.date || r.status === 'rejected') return;
+            const activeCount = Array.isArray(r.workers)
+                ? r.workers.filter(w => !w.isDeleted).length
+                : Number(r.totalWorkers || 0);
+            countsByDate[r.date] = (countsByDate[r.date] || 0) + activeCount;
+        });
+        this._userDailyWorkerCountsByDate = countsByDate;
+        this.updateDailyWorkerLimitBannerSync();
         UI.renderSupervisorRecords(records);
         this.highlightRecordFromURL();
     }
+
+    async refreshDailyWorkerLimitBanner(forceFetch = false) {
+        if (!auth || !auth.currentUser) return;
+        if (forceFetch || !this._userDailyWorkerCountsByDate) {
+            try {
+                await this.loadDailyWorkerLimitsFromCloud();
+                const freshUser = await db.getById('users', auth.currentUser.id);
+                if (freshUser) {
+                    auth.currentUser = { ...auth.currentUser, ...freshUser };
+                    localStorage.setItem('labor_app_user', JSON.stringify(auth.currentUser));
+                }
+                const records = await db.getRecordsWithDetails(null, auth.currentUser.id, null, null);
+                const countsByDate = {};
+                (records || []).forEach(r => {
+                    if (!r || !r.date || r.status === 'rejected') return;
+                    const activeCount = Array.isArray(r.workers)
+                        ? r.workers.filter(w => !w.isDeleted).length
+                        : Number(r.totalWorkers || 0);
+                    countsByDate[r.date] = (countsByDate[r.date] || 0) + activeCount;
+                });
+                this._userDailyWorkerCountsByDate = countsByDate;
+            } catch(e) {}
+        }
+        this.updateDailyWorkerLimitBannerSync();
+    }
+
+    updateDailyWorkerLimitBannerSync() {
+        const banner = document.getElementById('daily-worker-limit-banner');
+        if (!banner || !auth || !auth.currentUser) return;
+
+        const info = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+        if (!info || !info.limit || info.limit <= 0) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const today = new Date().toISOString().split('T')[0];
+        const dateEl = document.getElementById('record-date');
+        const date = (dateEl && dateEl.value) ? dateEl.value : today;
+        const already = (this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0;
+
+        let inFormSelected = 0;
+        (this.currentWorkers || []).forEach(id => {
+            const nameInput = document.getElementById(`worker-name-${id}`);
+            if (nameInput && nameInput.value.trim() !== '') {
+                inFormSelected++;
+            }
+        });
+
+        const remainingTotal = Math.max(0, info.limit - already);
+        const remainingAfterForm = info.limit - already - inFormSelected;
+        const isExceeded = remainingAfterForm < 0;
+        const isFull = remainingTotal === 0 || remainingAfterForm === 0;
+
+        let bg = 'rgba(99, 102, 241, 0.08)';
+        let border = '#6366f1';
+        let color = '#3730a3';
+        let icon = 'fa-info-circle';
+        if (isExceeded) {
+            bg = '#fef2f2';
+            border = '#ef4444';
+            color = '#b91c1c';
+            icon = 'fa-exclamation-triangle';
+        } else if (isFull) {
+            bg = '#fffbeb';
+            border = '#f59e0b';
+            color = '#92400e';
+            icon = 'fa-lock';
+        }
+
+        const sourceLabel = info.source === 'user_custom' ? 'حد مخصص لحسابك' : `الحد العام لـ (${auth.getRoleNameAr(auth.currentUser.role)})`;
+        banner.style.display = 'flex';
+        banner.style.flexWrap = 'wrap';
+        banner.style.alignItems = 'center';
+        banner.style.justifyContent = 'space-between';
+        banner.style.gap = '10px';
+        banner.style.background = bg;
+        banner.style.border = `1.5px solid ${border}`;
+        banner.style.color = color;
+
+        banner.innerHTML = `
+            <div>
+                <i class="fas ${icon}"></i>
+                <span>${sourceLabel} يوم (<span dir="ltr">${date}</span>): <strong>${info.limit}</strong> عامل</span>
+            </div>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <span>المسجل مسبقاً: <strong>${already}</strong></span>
+                <span>المحدد بالجدول: <strong>${inFormSelected}</strong></span>
+                <span>المتبقي المتاح: <strong>${Math.max(0, remainingAfterForm)}</strong></span>
+            </div>
+        `;
+    }
     
-    addWorkerRow() {
+    addWorkerRow(isUserAction = false) {
+        if (isUserAction && auth && auth.currentUser) {
+            const info = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+            if (info && info.limit && info.limit > 0) {
+                const today = new Date().toISOString().split('T')[0];
+                const dateEl = document.getElementById('record-date');
+                const date = (dateEl && dateEl.value) ? dateEl.value : today;
+                const already = (this._userDailyWorkerCountsByDate && this._userDailyWorkerCountsByDate[date]) || 0;
+                const remaining = Math.max(0, info.limit - already);
+                if (remaining <= 0) {
+                    alert(`⚠️ عذراً، لقد وصلت للحد الأقصى المسموح به لتسجيل العمالة في تاريخ (${date}) وهو (${info.limit}) عامل.\nتم تسجيل (${already}) عامل بالفعل لهذا اليوم.`);
+                    return;
+                }
+                if (this.currentWorkers.length >= remaining) {
+                    alert(`⚠️ عذراً، الحد الأقصى المسموح لك يوم (${date}) هو (${info.limit}) عامل.\nالمسجل مسبقاً: (${already}) عامل، والمتبقي المتاح إضافته الآن: (${remaining}) عامل فقط.`);
+                    return;
+                }
+            }
+        }
         const workerId = Date.now() + Math.floor(Math.random() * 1000);
         this.currentWorkers.push(workerId);
         
@@ -9171,6 +9678,9 @@ document.addEventListener('keydown', (e) => {
             const container = document.getElementById('total-amount-container');
             if (container) container.style.display = 'none';
         }
+        if (typeof this.updateDailyWorkerLimitBannerSync === 'function') {
+            this.updateDailyWorkerLimitBannerSync();
+        }
     }
     
     async submitRecord() {
@@ -9298,13 +9808,26 @@ document.addEventListener('keydown', (e) => {
             namesInForm.add(normalizedName);
         }
 
+        // Sync latest user & daily worker limit config from cloud before validation
+        if (navigator.onLine && auth && auth.currentUser && auth.currentUser.id) {
+            try {
+                await this.loadDailyWorkerLimitsFromCloud();
+                const freshUser = await db.getById('users', auth.currentUser.id);
+                if (freshUser) {
+                    auth.currentUser = { ...auth.currentUser, ...freshUser };
+                    localStorage.setItem('labor_app_user', JSON.stringify(auth.currentUser));
+                }
+            } catch(e) {}
+        }
+
         // Fetch all records for the same date
         const allRecords = await db.getAll('records');
         const todaysRecords = allRecords.filter(r => r.date === date);
         const todaysRecordIds = todaysRecords.map(r => r.id);
+        let allWorkers = [];
         
         if (todaysRecordIds.length > 0) {
-            const allWorkers = await db.getAll('workers');
+            allWorkers = await db.getAll('workers');
             const todaysWorkers = allWorkers.filter(w => todaysRecordIds.includes(w.recordId) && !w.isDeleted);
             
             const users = await db.getAll('users');
@@ -9318,6 +9841,32 @@ document.addEventListener('keydown', (e) => {
                     alert(`عفواً، لا يمكن إرسال السركي. العامل "${newWorker.name}" مسجل اليوم بالفعل بواسطة المشرف "${supervisorName}".`);
                     return; // Stop submission
                 }
+            }
+        }
+
+        // --- Daily Worker Quota Enforcement ---
+        const limitInfo = this.getUserDailyWorkerLimitInfo(auth.currentUser);
+        if (limitInfo && limitInfo.limit && limitInfo.limit > 0) {
+            const myActiveRecords = todaysRecords.filter(r =>
+                String(r.supervisorId) === String(auth.currentUser.id) && r.status !== 'rejected'
+            );
+            let alreadyRegistered = 0;
+            myActiveRecords.forEach(r => {
+                const recWorkers = allWorkers.filter(w => String(w.recordId) === String(r.id) && !w.isDeleted);
+                alreadyRegistered += (recWorkers.length > 0 || allWorkers.some(w => String(w.recordId) === String(r.id)))
+                    ? recWorkers.length
+                    : Number(r.totalWorkers || 0);
+            });
+            this._userDailyWorkerCountsByDate = {
+                ...(this._userDailyWorkerCountsByDate || {}),
+                [date]: alreadyRegistered
+            };
+            this.updateDailyWorkerLimitBannerSync();
+
+            if (alreadyRegistered + validWorkersCount > limitInfo.limit) {
+                const remaining = Math.max(0, limitInfo.limit - alreadyRegistered);
+                alert(`⚠️ عذراً، لا يمكن إرسال السركي!\n\nالحد الأقصى المسموح لك بتسجيله في اليوم (${date}) هو (${limitInfo.limit}) عامل فقط.\n• المسجل لك بالفعل في هذا التاريخ: ${alreadyRegistered} عامل\n• العدد المطلوب إرساله الآن: ${validWorkersCount} عامل\n• المتبقي المتاح لك: ${remaining} عامل`);
+                return;
             }
         }
         // --------------------------------
@@ -9395,7 +9944,9 @@ document.addEventListener('keydown', (e) => {
             
         } catch (error) {
             console.error(error);
-            if (!navigator.onLine || error.message.includes('fetch') || error.message.includes('retries')) {
+            if (error && (error.noRetry || error.status === 403 || error.status === 400)) {
+                alert(error.message || 'غير مسموح بإرسال السركي.');
+            } else if (!navigator.onLine || error.message.includes('fetch') || error.message.includes('retries')) {
                 const isAutoApprove = this.canAutoApprove(auth.currentUser);
                 const recordStatus = isAutoApprove ? 'approved' : 'pending';
                 const curApproverName = (auth.currentUser?.username === 'admin') ? 'Bishoy Mamdouh' : (auth.currentUser?.username || auth.currentUser?.name || '');
@@ -10058,6 +10609,16 @@ document.addEventListener('keydown', (e) => {
                     window.location.reload();
                 }
             }
+        } catch (err) {
+            console.error('updateRecordStatus error:', err);
+            if (btn) {
+                btn.style.display = '';
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                delete btn.dataset.processing;
+                btn.style.pointerEvents = '';
+            }
+            alert((err && err.message) ? err.message : 'حدث خطأ أثناء تحديث السركي.');
         } finally {
             if (btn && status !== 'pending' && status !== 'approved') {
                 btn.disabled = false;
