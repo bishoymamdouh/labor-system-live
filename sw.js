@@ -1,4 +1,4 @@
-// Service Worker v9.4 - Clean compact equipment extract print layout without browser headers/footers
+// Service Worker v9.5 - Top-level window.print() for equipment extract to guarantee zero browser headers/footers
 self.addEventListener('install', e => {
   self.skipWaiting();
 });

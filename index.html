@@ -1562,9 +1562,16 @@ select {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js?v=9.4').then(reg => {
+            navigator.serviceWorker.register('/sw.js?v=9.5').then(reg => {
                 reg.update();
-                console.log('ServiceWorker v9.4 registered cleanly.');
+                console.log('ServiceWorker v9.5 registered cleanly.');
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    navigator.serviceWorker.getRegistration().then(reg => {
+                        if (reg) reg.update();
+                    }).catch(() => {});
+                }
             });
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -14470,253 +14477,284 @@ document.addEventListener('keydown', (e) => {
             </tr>
         `;
 
-        const printHtml = `
-            <!DOCTYPE html>
-            <html lang="ar" dir="rtl">
-            <head>
-                <meta charset="UTF-8">
-                <title></title>
-                <style>
-                    @page {
-                        size: A4 landscape;
-                        margin: 0;
-                    }
-                    * {
-                        box-sizing: border-box;
-                    }
-                    html, body {
-                        margin: 0;
-                        padding: 0;
-                        background: #fff;
-                        color: #111;
-                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                        direction: rtl;
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
-                    body {
-                        padding: 3.5mm 4.5mm;
-                    }
-                    .header {
-                        display: flex;
-                        justify-content: center;
-                        align-items: center;
-                        text-align: center;
-                        border-bottom: 1.5px solid #1e3a8a;
-                        padding-bottom: 3px;
-                        margin-bottom: 5px;
-                    }
-                    .header-title h2 {
-                        margin: 0;
-                        font-size: 13.5pt;
-                        color: #1e3a8a;
-                        line-height: 1.2;
-                    }
-                    .header-title p {
-                        margin: 1px 0 0 0;
-                        font-size: 8pt;
-                        color: #475569;
-                    }
-                    .meta-box {
-                        display: flex;
-                        gap: 12px;
-                        background: #f8fafc;
-                        border: 1px solid #cbd5e1;
-                        border-radius: 5px;
-                        padding: 4px 10px;
-                        margin-bottom: 5px;
-                        font-size: 8.5pt;
-                    }
-                    .meta-box div {
-                        flex: 1;
-                    }
-                    .kpi-row {
-                        display: flex;
-                        gap: 8px;
-                        margin-bottom: 3px;
-                    }
-                    .kpi-card {
-                        flex: 1;
-                        border: 1px solid #cbd5e1;
-                        border-radius: 5px;
-                        padding: 3px 8px;
-                        text-align: center;
-                        background: #f8fafc;
-                    }
-                    .kpi-card .val {
-                        font-size: 10.5pt;
-                        font-weight: bold;
-                        color: #1e3a8a;
-                        line-height: 1.15;
-                    }
-                    .kpi-card .lbl {
-                        font-size: 7.5pt;
-                        color: #64748b;
-                    }
-                    table {
-                        width: 100%;
-                        border-collapse: collapse;
-                        font-size: 8.2pt;
-                        line-height: 1.15;
-                        margin-bottom: 6px;
-                    }
-                    thead::before {
-                        content: "";
-                        display: table-row;
-                        height: 2.5mm;
-                    }
-                    tfoot {
-                        display: table-footer-group;
-                    }
-                    tfoot td {
-                        border: none !important;
-                        background: transparent !important;
-                        padding: 0 !important;
-                        height: 3.5mm;
-                    }
-                    th {
-                        background: #1e3a8a;
-                        color: #fff;
-                        padding: 3px 3px;
-                        border: 1px solid #0f172a;
-                        text-align: center;
-                        font-size: 8pt;
-                        white-space: nowrap;
-                    }
-                    td {
-                        padding: 2px 4px;
-                        border: 1px solid #cbd5e1;
-                        vertical-align: middle;
-                    }
-                    tbody tr {
-                        page-break-inside: avoid;
-                        break-inside: avoid;
-                    }
-                    tbody tr:nth-child(even) td {
-                        background: #f8fafc;
-                    }
-                    tbody tr.grand-total-row td {
-                        background: #eef2ff !important;
-                        font-weight: 800;
-                        border-top: 2px solid #1e3a8a;
-                        border-bottom: 2px solid #1e3a8a;
-                        padding: 4px 5px;
-                        font-size: 8.5pt;
-                    }
-                    .signatures {
-                        display: flex;
-                        justify-content: space-between;
-                        margin-top: 2px;
-                        padding-top: 4mm;
-                        page-break-inside: avoid;
-                        break-inside: avoid;
-                    }
-                    .sig-box {
-                        text-align: center;
-                        width: 22%;
-                    }
-                    .sig-box .role {
-                        font-size: 8.5pt;
-                        font-weight: bold;
-                        margin-bottom: 18px;
-                    }
-                    .sig-box .line {
-                        border-top: 1px dashed #64748b;
-                        width: 80%;
-                        margin: 0 auto;
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <div class="header-title">
-                        <h2>كشف بيان تشغيل ومستخلص معدات المقاول</h2>
-                        <p>مشروع إدارة وتتبع سراكى العمالة والمعدات</p>
-                    </div>
-                </div>
+        // Clean up any leftover print elements from a previous print
+        document.getElementById('eq-extract-print-root')?.remove();
+        document.getElementById('eq-extract-print-style')?.remove();
 
-                <div class="meta-box">
-                    <div><strong>اسم المقاول / الجهة:</strong> ${data.contractor}</div>
-                    <div><strong>الفترة الزمنية:</strong> من ${data.dateFrom || 'البداية'} إلى ${data.dateTo || 'اليوم'}</div>
-                    <div><strong>عدد السجلات:</strong> ${logs.length} يومية تشغيل</div>
-                </div>
-
-                <div class="kpi-row">
-                    <div class="kpi-card"><div class="val">${data.totalGross.toFixed(2)}</div><div class="lbl">إجمالي ساعات التواجد</div></div>
-                    <div class="kpi-card"><div class="val" style="color: #ef4444;">${data.totalDed.toFixed(2)}</div><div class="lbl">ساعات التوقف والأعطال</div></div>
-                    <div class="kpi-card"><div class="val" style="color: #10b981;">${data.totalNet.toFixed(2)}</div><div class="lbl">صافي الساعات المعتمدة</div></div>
-                    ${data.isAdmin ? `<div class="kpi-card" style="background:#fffbeb; border-color:#f59e0b;"><div class="val" style="color: #d97706;">${data.totalCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ج.م</div><div class="lbl">إجمالي المستخلص المالي المستحق</div></div>` : ''}
-                </div>
-
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width: 22px;">م</th>
-                            <th>التاريخ</th>
-                            <th>اسم المعدة والكود</th>
-                            <th>المقاول</th>
-                            <th>مكان العمل</th>
-                            <th>السائق</th>
-                            <th>ساعات التشغيل</th>
-                            <th>إجمالي س</th>
-                            <th>مستقطع س</th>
-                            <th>صافي س</th>
-                            ${data.isAdmin ? `<th>سعر س</th><th>الخصم</th><th>صافي المستحق (ج.م)</th>` : ''}
-                            <th>الملاحظات وبيان العمل</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rowsHtml}
-                        ${grandTotalRowHtml}
-                    </tbody>
-                    <tfoot>
-                        <tr><td colspan="${totalCols}"></td></tr>
-                    </tfoot>
-                </table>
-
-                <div class="signatures">
-                    <div class="sig-box">
-                        <div class="role">مسؤول تشغيل ومتابعة المعدات</div>
-                        <div class="line"></div>
-                    </div>
-                    <div class="sig-box">
-                        <div class="role">مهندس الموقع المعتمد</div>
-                        <div class="line"></div>
-                    </div>
-                    <div class="sig-box">
-                        <div class="role">المحاسب المالي للمشروع</div>
-                        <div class="line"></div>
-                    </div>
-                    <div class="sig-box">
-                        <div class="role">مدير عام المشروع</div>
-                        <div class="line"></div>
-                    </div>
-                </div>
-            </body>
-            </html>
+        const printStyle = document.createElement('style');
+        printStyle.id = 'eq-extract-print-style';
+        printStyle.textContent = `
+            #eq-extract-print-root {
+                display: none;
+            }
+            @media print {
+                @page {
+                    size: A4 landscape;
+                    margin: 0;
+                }
+                html, body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #fff !important;
+                    width: 100% !important;
+                    height: auto !important;
+                    overflow: visible !important;
+                }
+                body > *:not(#eq-extract-print-root),
+                #floating-refresh {
+                    display: none !important;
+                    visibility: hidden !important;
+                    opacity: 0 !important;
+                }
+                #eq-extract-print-root,
+                #eq-extract-print-root * {
+                    box-sizing: border-box;
+                }
+                #eq-extract-print-root {
+                    display: block !important;
+                    width: 100% !important;
+                    margin: 0 !important;
+                    padding: 3.5mm 4.5mm !important;
+                    background: #fff !important;
+                    color: #111 !important;
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                    direction: rtl !important;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                }
+                #eq-extract-print-root .eq-header {
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    text-align: center;
+                    border-bottom: 1.5px solid #1e3a8a;
+                    padding-bottom: 3px;
+                    margin-bottom: 5px;
+                }
+                #eq-extract-print-root .eq-header-title h2 {
+                    margin: 0;
+                    font-size: 13.5pt;
+                    color: #1e3a8a;
+                    line-height: 1.2;
+                }
+                #eq-extract-print-root .eq-header-title p {
+                    margin: 1px 0 0 0;
+                    font-size: 8pt;
+                    color: #475569;
+                }
+                #eq-extract-print-root .eq-meta-box {
+                    display: flex;
+                    gap: 12px;
+                    background: #f8fafc;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 5px;
+                    padding: 4px 10px;
+                    margin-bottom: 5px;
+                    font-size: 8.5pt;
+                }
+                #eq-extract-print-root .eq-meta-box div {
+                    flex: 1;
+                }
+                #eq-extract-print-root .eq-kpi-row {
+                    display: flex;
+                    gap: 8px;
+                    margin-bottom: 3px;
+                }
+                #eq-extract-print-root .eq-kpi-card {
+                    flex: 1;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 5px;
+                    padding: 3px 8px;
+                    text-align: center;
+                    background: #f8fafc;
+                }
+                #eq-extract-print-root .eq-kpi-card .val {
+                    font-size: 10.5pt;
+                    font-weight: bold;
+                    color: #1e3a8a;
+                    line-height: 1.15;
+                }
+                #eq-extract-print-root .eq-kpi-card .lbl {
+                    font-size: 7.5pt;
+                    color: #64748b;
+                }
+                #eq-extract-print-root table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 8.2pt;
+                    line-height: 1.15;
+                    margin-bottom: 6px;
+                }
+                #eq-extract-print-root thead {
+                    display: table-header-group !important;
+                }
+                #eq-extract-print-root thead::before {
+                    content: "";
+                    display: table-row;
+                    height: 2.5mm !important;
+                }
+                #eq-extract-print-root tfoot {
+                    display: table-footer-group !important;
+                }
+                #eq-extract-print-root tfoot::after {
+                    content: none !important;
+                    display: none !important;
+                }
+                #eq-extract-print-root tfoot td {
+                    border: none !important;
+                    background: transparent !important;
+                    padding: 0 !important;
+                    height: 3.5mm !important;
+                }
+                #eq-extract-print-root th {
+                    background: #1e3a8a !important;
+                    color: #fff !important;
+                    padding: 3px 3px;
+                    border: 1px solid #0f172a;
+                    text-align: center;
+                    font-size: 8pt;
+                    white-space: nowrap;
+                }
+                #eq-extract-print-root td {
+                    padding: 2px 4px;
+                    border: 1px solid #cbd5e1;
+                    vertical-align: middle;
+                }
+                #eq-extract-print-root tbody tr {
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                }
+                #eq-extract-print-root tbody tr:nth-child(even) td {
+                    background: #f8fafc;
+                }
+                #eq-extract-print-root tbody tr.grand-total-row td {
+                    background: #eef2ff !important;
+                    font-weight: 800;
+                    border-top: 2px solid #1e3a8a;
+                    border-bottom: 2px solid #1e3a8a;
+                    padding: 4px 5px;
+                    font-size: 8.5pt;
+                }
+                #eq-extract-print-root .eq-signatures {
+                    display: flex;
+                    justify-content: space-between;
+                    margin-top: 2px;
+                    padding-top: 4mm;
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                }
+                #eq-extract-print-root .eq-sig-box {
+                    text-align: center;
+                    width: 22%;
+                }
+                #eq-extract-print-root .eq-sig-box .role {
+                    font-size: 8.5pt;
+                    font-weight: bold;
+                    margin-bottom: 18px;
+                }
+                #eq-extract-print-root .eq-sig-box .line {
+                    border-top: 1px dashed #64748b;
+                    width: 80%;
+                    margin: 0 auto;
+                }
+            }
         `;
 
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = 'none';
-        iframe.srcdoc = printHtml;
-        document.body.appendChild(iframe);
+        const printRoot = document.createElement('div');
+        printRoot.id = 'eq-extract-print-root';
+        printRoot.setAttribute('dir', 'rtl');
+        printRoot.innerHTML = `
+            <div class="eq-header">
+                <div class="eq-header-title">
+                    <h2>كشف بيان تشغيل ومستخلص معدات المقاول</h2>
+                    <p>مشروع إدارة وتتبع سراكى العمالة والمعدات</p>
+                </div>
+            </div>
 
-        iframe.onload = () => {
-            setTimeout(() => {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-                setTimeout(() => {
-                    if (document.body.contains(iframe)) {
-                        document.body.removeChild(iframe);
-                    }
-                }, 3000);
-            }, 300);
+            <div class="eq-meta-box">
+                <div><strong>اسم المقاول / الجهة:</strong> ${data.contractor}</div>
+                <div><strong>الفترة الزمنية:</strong> من ${data.dateFrom || 'البداية'} إلى ${data.dateTo || 'اليوم'}</div>
+                <div><strong>عدد السجلات:</strong> ${logs.length} يومية تشغيل</div>
+            </div>
+
+            <div class="eq-kpi-row">
+                <div class="eq-kpi-card"><div class="val">${data.totalGross.toFixed(2)}</div><div class="lbl">إجمالي ساعات التواجد</div></div>
+                <div class="eq-kpi-card"><div class="val" style="color: #ef4444;">${data.totalDed.toFixed(2)}</div><div class="lbl">ساعات التوقف والأعطال</div></div>
+                <div class="eq-kpi-card"><div class="val" style="color: #10b981;">${data.totalNet.toFixed(2)}</div><div class="lbl">صافي الساعات المعتمدة</div></div>
+                ${data.isAdmin ? `<div class="eq-kpi-card" style="background:#fffbeb; border-color:#f59e0b;"><div class="val" style="color: #d97706;">${data.totalCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ج.م</div><div class="lbl">إجمالي المستخلص المالي المستحق</div></div>` : ''}
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 22px;">م</th>
+                        <th>التاريخ</th>
+                        <th>اسم المعدة والكود</th>
+                        <th>المقاول</th>
+                        <th>مكان العمل</th>
+                        <th>السائق</th>
+                        <th>ساعات التشغيل</th>
+                        <th>إجمالي س</th>
+                        <th>مستقطع س</th>
+                        <th>صافي س</th>
+                        ${data.isAdmin ? `<th>سعر س</th><th>الخصم</th><th>صافي المستحق (ج.م)</th>` : ''}
+                        <th>الملاحظات وبيان العمل</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                    ${grandTotalRowHtml}
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="${totalCols}"></td></tr>
+                </tfoot>
+            </table>
+
+            <div class="eq-signatures">
+                <div class="eq-sig-box">
+                    <div class="role">مسؤول تشغيل ومتابعة المعدات</div>
+                    <div class="line"></div>
+                </div>
+                <div class="eq-sig-box">
+                    <div class="role">مهندس الموقع المعتمد</div>
+                    <div class="line"></div>
+                </div>
+                <div class="eq-sig-box">
+                    <div class="role">المحاسب المالي للمشروع</div>
+                    <div class="line"></div>
+                </div>
+                <div class="eq-sig-box">
+                    <div class="role">مدير عام المشروع</div>
+                    <div class="line"></div>
+                </div>
+            </div>
+        `;
+
+        document.head.appendChild(printStyle);
+        document.body.appendChild(printRoot);
+
+        const origTitle = document.title;
+        document.title = '';
+
+        const floatingRefreshBtn = document.getElementById('floating-refresh');
+        if (floatingRefreshBtn) {
+            floatingRefreshBtn.style.setProperty('display', 'none', 'important');
+        }
+
+        const cleanup = () => {
+            document.title = origTitle;
+            if (floatingRefreshBtn) {
+                floatingRefreshBtn.style.setProperty('display', 'flex', 'important');
+            }
+            printRoot.remove();
+            printStyle.remove();
         };
+        window.addEventListener('afterprint', cleanup, { once: true });
+
+        setTimeout(() => {
+            window.focus();
+            window.print();
+        }, 50);
     }
 
     async exportEquipmentExtractExcel() {
