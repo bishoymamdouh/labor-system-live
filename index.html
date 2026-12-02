@@ -1562,9 +1562,9 @@ select {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js?v=9.3').then(reg => {
+            navigator.serviceWorker.register('/sw.js?v=9.4').then(reg => {
                 reg.update();
-                console.log('ServiceWorker v9.3 registered cleanly.');
+                console.log('ServiceWorker v9.4 registered cleanly.');
             });
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -14413,6 +14413,7 @@ document.addEventListener('keydown', (e) => {
             totalGross: 0,
             totalDed: 0,
             totalNet: 0,
+            totalDeductions: 0,
             totalCost: 0,
             isAdmin: auth.currentUser && (auth.currentUser.role === 'admin' || auth.currentUser.username === 'admin')
         };
@@ -14423,144 +14424,201 @@ document.addEventListener('keydown', (e) => {
             return;
         }
 
+        const totalCols = data.isAdmin ? 14 : 11;
         let rowsHtml = '';
         logs.forEach((l, idx) => {
             const gross = Number(l.grossHours || 0);
             const ded = Number(l.breakHours || 0);
             const net = Number(l.netHours || 0);
             const rate = data.isAdmin ? Number(l.hourlyRate || 0) : 0;
+            const dedMoney = data.isAdmin ? Number(l.deductionAmount !== undefined ? l.deductionAmount : (l.deduction || 0)) : 0;
             const cost = data.isAdmin ? Number(l.totalCost || (net * rate)) : 0;
             const codeText = l.equipmentCode ? ` (${l.equipmentCode})` : '';
+            const locationText = [l.location, l.building].map(v => (v || '').trim()).filter(Boolean).join(' - ') || '-';
 
             rowsHtml += `
                 <tr>
-                    <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
+                    <td style="text-align: center; font-weight: bold; white-space: nowrap;">${idx + 1}</td>
                     <td style="text-align: center; white-space: nowrap;">${l.date}</td>
-                    <td style="font-weight: bold;">${l.equipmentName}${codeText}</td>
+                    <td style="font-weight: bold; white-space: nowrap;">${l.equipmentName}${codeText}</td>
                     <td style="text-align: center;">${l.contractor || '-'}</td>
-                    <td>${l.location} - ${l.building}</td>
-                    <td style="text-align: center;">${l.driverName || '-'}</td>
-                    <td style="direction: ltr; text-align: center;">${l.startTime} - ${l.endTime}</td>
-                    <td style="text-align: center;">${gross.toFixed(2)}</td>
-                    <td style="text-align: center;">${ded > 0 ? ded.toFixed(2) + ' س' : '-'}</td>
-                    <td style="text-align: center; font-weight: bold; color: #10b981;">${net.toFixed(2)}</td>
-                    ${data.isAdmin ? `<td style="text-align: center;">${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td style="text-align: center; color: #ef4444; font-weight: bold;">${Number(l.deductionAmount !== undefined ? l.deductionAmount : (l.deduction || 0)) > 0 ? '-' + Number(l.deductionAmount !== undefined ? l.deductionAmount : l.deduction).toFixed(2) + ' ج.م' : '-'}</td><td style="text-align: center; font-weight: bold; color: #047857;">${cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>` : ''}
-                    <td style="font-size: 8pt;">${l.notes || '-'}</td>
+                    <td>${locationText}</td>
+                    <td style="text-align: center; white-space: nowrap;">${l.driverName || '-'}</td>
+                    <td style="direction: ltr; text-align: center; white-space: nowrap; font-size: 7.8pt;">${l.startTime}-${l.endTime}</td>
+                    <td style="text-align: center; white-space: nowrap;">${gross.toFixed(2)}</td>
+                    <td style="text-align: center; white-space: nowrap;">${ded > 0 ? ded.toFixed(2) + ' س' : '-'}</td>
+                    <td style="text-align: center; font-weight: bold; color: #059669; white-space: nowrap;">${net.toFixed(2)}</td>
+                    ${data.isAdmin ? `<td style="text-align: center; white-space: nowrap;">${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td style="text-align: center; color: #dc2626; font-weight: bold; white-space: nowrap;">${dedMoney > 0 ? '-' + dedMoney.toFixed(2) : '-'}</td><td style="text-align: center; font-weight: bold; color: #047857; white-space: nowrap;">${cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>` : ''}
+                    <td style="font-size: 7.8pt; line-height: 1.15;">${l.notes || '-'}</td>
                 </tr>
             `;
         });
+
+        const totalDeductionsVal = Number(data.totalDeductions || 0);
+        const totalDeductionsText = totalDeductionsVal > 0
+            ? '-' + totalDeductionsVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : '-';
+
+        const grandTotalRowHtml = `
+            <tr class="grand-total-row">
+                <td colspan="7" style="text-align: left; font-weight: 800; padding: 4px 8px;">الإجمالي العام:</td>
+                <td style="text-align: center; white-space: nowrap;">${data.totalGross.toFixed(2)}</td>
+                <td style="text-align: center; white-space: nowrap;">${data.totalDed.toFixed(2)}</td>
+                <td style="text-align: center; color: #059669; white-space: nowrap;">${data.totalNet.toFixed(2)}</td>
+                ${data.isAdmin ? `<td style="text-align: center;">-</td><td style="text-align: center; color: #dc2626; font-weight: bold; white-space: nowrap;">${totalDeductionsText}</td><td style="text-align: center; color: #047857; font-weight: 800; font-size: 9pt; white-space: nowrap;">${data.totalCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</td>` : ''}
+                <td></td>
+            </tr>
+        `;
 
         const printHtml = `
             <!DOCTYPE html>
             <html lang="ar" dir="rtl">
             <head>
                 <meta charset="UTF-8">
-                <title>مستخلص تشغيل معدات - ${data.contractor}</title>
+                <title></title>
                 <style>
                     @page {
                         size: A4 landscape;
-                        margin: 10mm;
+                        margin: 0;
                     }
-                    body {
-                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                        direction: rtl;
+                    * {
+                        box-sizing: border-box;
+                    }
+                    html, body {
                         margin: 0;
                         padding: 0;
-                        color: #111;
                         background: #fff;
+                        color: #111;
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                        direction: rtl;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+                    body {
+                        padding: 3.5mm 4.5mm;
                     }
                     .header {
                         display: flex;
-                        justify-content: space-between;
+                        justify-content: center;
                         align-items: center;
-                        border-bottom: 2px solid #1e3a8a;
-                        padding-bottom: 8px;
-                        margin-bottom: 12px;
+                        text-align: center;
+                        border-bottom: 1.5px solid #1e3a8a;
+                        padding-bottom: 3px;
+                        margin-bottom: 5px;
                     }
                     .header-title h2 {
-                        margin: 0 0 4px 0;
-                        font-size: 16pt;
+                        margin: 0;
+                        font-size: 13.5pt;
                         color: #1e3a8a;
+                        line-height: 1.2;
                     }
                     .header-title p {
-                        margin: 0;
-                        font-size: 10pt;
+                        margin: 1px 0 0 0;
+                        font-size: 8pt;
                         color: #475569;
                     }
                     .meta-box {
                         display: flex;
-                        gap: 15px;
+                        gap: 12px;
                         background: #f8fafc;
                         border: 1px solid #cbd5e1;
-                        border-radius: 6px;
-                        padding: 8px 14px;
-                        margin-bottom: 12px;
-                        font-size: 9.5pt;
+                        border-radius: 5px;
+                        padding: 4px 10px;
+                        margin-bottom: 5px;
+                        font-size: 8.5pt;
                     }
                     .meta-box div {
                         flex: 1;
                     }
                     .kpi-row {
                         display: flex;
-                        gap: 10px;
-                        margin-bottom: 12px;
+                        gap: 8px;
+                        margin-bottom: 3px;
                     }
                     .kpi-card {
                         flex: 1;
                         border: 1px solid #cbd5e1;
-                        border-radius: 6px;
-                        padding: 6px 10px;
+                        border-radius: 5px;
+                        padding: 3px 8px;
                         text-align: center;
                         background: #f8fafc;
                     }
                     .kpi-card .val {
-                        font-size: 12pt;
+                        font-size: 10.5pt;
                         font-weight: bold;
                         color: #1e3a8a;
+                        line-height: 1.15;
                     }
                     .kpi-card .lbl {
-                        font-size: 8pt;
+                        font-size: 7.5pt;
                         color: #64748b;
                     }
                     table {
                         width: 100%;
                         border-collapse: collapse;
-                        font-size: 8.5pt;
-                        margin-bottom: 15px;
+                        font-size: 8.2pt;
+                        line-height: 1.15;
+                        margin-bottom: 6px;
+                    }
+                    thead::before {
+                        content: "";
+                        display: table-row;
+                        height: 2.5mm;
+                    }
+                    tfoot {
+                        display: table-footer-group;
+                    }
+                    tfoot td {
+                        border: none !important;
+                        background: transparent !important;
+                        padding: 0 !important;
+                        height: 3.5mm;
                     }
                     th {
                         background: #1e3a8a;
                         color: #fff;
-                        padding: 6px 4px;
+                        padding: 3px 3px;
                         border: 1px solid #0f172a;
                         text-align: center;
+                        font-size: 8pt;
+                        white-space: nowrap;
                     }
                     td {
-                        padding: 4px 5px;
+                        padding: 2px 4px;
                         border: 1px solid #cbd5e1;
+                        vertical-align: middle;
                     }
-                    tr:nth-child(even) td {
+                    tbody tr {
+                        page-break-inside: avoid;
+                        break-inside: avoid;
+                    }
+                    tbody tr:nth-child(even) td {
                         background: #f8fafc;
                     }
-                    .tfoot td {
-                        background: #f1f5f9;
-                        font-weight: bold;
+                    tbody tr.grand-total-row td {
+                        background: #eef2ff !important;
+                        font-weight: 800;
                         border-top: 2px solid #1e3a8a;
+                        border-bottom: 2px solid #1e3a8a;
+                        padding: 4px 5px;
+                        font-size: 8.5pt;
                     }
                     .signatures {
                         display: flex;
                         justify-content: space-between;
-                        margin-top: 20px;
+                        margin-top: 2px;
+                        padding-top: 4mm;
                         page-break-inside: avoid;
+                        break-inside: avoid;
                     }
                     .sig-box {
                         text-align: center;
                         width: 22%;
                     }
                     .sig-box .role {
-                        font-size: 9pt;
+                        font-size: 8.5pt;
                         font-weight: bold;
-                        margin-bottom: 35px;
+                        margin-bottom: 18px;
                     }
                     .sig-box .line {
                         border-top: 1px dashed #64748b;
@@ -14574,10 +14632,6 @@ document.addEventListener('keydown', (e) => {
                     <div class="header-title">
                         <h2>كشف بيان تشغيل ومستخلص معدات المقاول</h2>
                         <p>مشروع إدارة وتتبع سراكى العمالة والمعدات</p>
-                    </div>
-                    <div style="text-align: left; font-size: 9pt; color: #475569;">
-                        <div>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
-                        <div>الوقت: ${new Date().toLocaleTimeString('ar-EG')}</div>
                     </div>
                 </div>
 
@@ -14597,7 +14651,7 @@ document.addEventListener('keydown', (e) => {
                 <table>
                     <thead>
                         <tr>
-                            <th style="width: 25px;">م</th>
+                            <th style="width: 22px;">م</th>
                             <th>التاريخ</th>
                             <th>اسم المعدة والكود</th>
                             <th>المقاول</th>
@@ -14607,23 +14661,16 @@ document.addEventListener('keydown', (e) => {
                             <th>إجمالي س</th>
                             <th>مستقطع س</th>
                             <th>صافي س</th>
-                            ${data.isAdmin ? `<th>سعر س (ج.م)</th><th>الخصم (ج.م)</th><th>صافي المستحق (ج.م)</th>` : ''}
+                            ${data.isAdmin ? `<th>سعر س</th><th>الخصم</th><th>صافي المستحق (ج.م)</th>` : ''}
                             <th>الملاحظات وبيان العمل</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${rowsHtml}
+                        ${grandTotalRowHtml}
                     </tbody>
-                    <tfoot class="tfoot">
-                        <tr>
-                            <td colspan="7" style="text-align: left; font-weight: bold; padding: 6px 10px;">الإجمالي العام:</td>
-                            <td style="text-align: center;">${data.totalGross.toFixed(2)}</td>
-                            <td style="text-align: center;">${data.totalDed.toFixed(2)}</td>
-                            <td style="text-align: center; color: #10b981;">${data.totalNet.toFixed(2)}</td>
-                            ${data.isAdmin ? `<td>-</td><td style="text-align: center; color: #ef4444; font-weight: bold;">-${(data.totalDeductions || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ج.م</td><td style="text-align: center; color: #047857; font-weight: 800; font-size: 10pt;">${data.totalCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ج.م</td>` : ''}
-                            ${data.isAdmin ? `<td>-</td><td style="text-align: center; color: #d97706; font-size: 10pt;">${data.totalCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ج.م</td>` : ''}
-                            <td></td>
-                        </tr>
+                    <tfoot>
+                        <tr><td colspan="${totalCols}"></td></tr>
                     </tfoot>
                 </table>
 

@@ -1,4 +1,4 @@
-// Service Worker v9.3 - Multi-filter toolbar for equipment approval and equipment entry logs
+// Service Worker v9.4 - Clean compact equipment extract print layout without browser headers/footers
 self.addEventListener('install', e => {
   self.skipWaiting();
 });
